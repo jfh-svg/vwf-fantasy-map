@@ -13,6 +13,7 @@ assets/tampons/*
 !assets/tampons/Villages/
 !assets/tampons/Cités et châteaux/
 !assets/tampons/Remparts/
+!assets/tampons/Ponts/
 *.carte
 *.log
 .claude/
