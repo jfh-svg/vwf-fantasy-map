@@ -1,7 +1,7 @@
 import type { Application } from 'pixi.js';
 import type { AssetEntry, AssetLibrary } from '../assets/library';
 import {
-  canRandomFlip, createDocument, createLayer, defaultLabelStyle, LABEL_PRESETS, labelPreset, LAYER_KINDS, MAX_MAP_SIZE, MIN_MAP_SIZE, newId, PATH_PRESETS,
+  applySeaPreset, canRandomFlip, createDocument, createLayer, defaultLabelStyle, LABEL_PRESETS, labelPreset, LAYER_KINDS, MAX_MAP_SIZE, MIN_MAP_SIZE, newId, PATH_PRESETS, SEA_PRESETS,
   type Label, type LabelStyle, type LandStyle, type Layer, type LayerKind, type MapDocument, type MapPath, type PathStyle, type Stamp,
 } from '../doc/document';
 import { addItemsCommand, moveItemsToLayerCommand, removeItemsCommand, type ItemKind } from '../doc/items';
@@ -11,6 +11,7 @@ import { stampLayerForCategory } from '../doc/stampLayers';
 import { batchCommand, type Command, type Store } from '../doc/store';
 import type { EditorState } from '../editor';
 import { distToPolyline, midpoint, smoothCurve, type P } from '../geo/curve';
+import { fbm } from '../geo/noise';
 import { applyShape, brushShape, lassoShape, ringsToPaths } from '../geo/land';
 import type { FileManager } from '../io/fileManager';
 import { exportMap } from '../io/exporter';
@@ -56,6 +57,55 @@ const toPts = (pts: Pt[], min: number, what: string): P[] => {
   return pts.map(toP);
 };
 const round = (n: number) => Math.round(n);
+
+/**
+ * Méandres : fait serpenter une ligne ouverte entre ses points (rivières). Les deux bouts restent en place ;
+ * longueur d'onde et amplitude varient le long du cours. amount 0–1 ; w = épaisseur du tracé.
+ */
+function meander(pts: P[], amount: number, w: number, rand: () => number): P[] {
+  const line = smoothCurve(pts, false, Math.max(4, w * 0.5));
+  let len = 0;
+  for (let i = 1; i < line.length; i++) len += Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
+  if (len < w * 10) return pts;
+  const lambda = clamp(len / 9, w * 10, w * 45); // longueur d'onde des grands méandres
+  const amp = amount * lambda * 0.45;
+  const step = lambda / 16;
+  // Trois ondulations mêlées (grandes boucles, petites sinuosités, lente dérive) : un cours irrégulier, pas un ressort.
+  const p1 = rand() * 6.28, p2 = rand() * 6.28, p3 = rand() * 6.28;
+  const out: P[] = [];
+  let d = 0, acc = 0;
+  for (let i = 0; i < line.length; i++) {
+    const sl = i ? Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y) : 0;
+    d += sl;
+    acc += sl;
+    if (i > 0 && i < line.length - 1 && acc < step) continue;
+    acc = 0;
+    const t = d / len;
+    const env = Math.min(1, t * 6, (1 - t) * 6); // bouts fixes
+    const wave = Math.sin((d / lambda) * 6.28 + p1) * 0.6
+      + Math.sin((d / (lambda * 0.43)) * 6.28 + p2) * 0.28
+      + Math.sin((d / (lambda * 2.6)) * 6.28 + p3) * 0.55;
+    const a = amp * env * wave;
+    const prev = line[Math.max(0, i - 1)], next = line[Math.min(line.length - 1, i + 1)];
+    const tx = next.x - prev.x, ty = next.y - prev.y, tl = Math.hypot(tx, ty) || 1;
+    out.push({ x: line[i].x - (ty / tl) * a, y: line[i].y + (tx / tl) * a });
+  }
+  return out;
+}
+
+/** Position (0 au premier point, 1 au dernier) du point de la ligne le plus proche de p, en longueur parcourue. */
+function lineParam(p: P, pts: P[]): number {
+  let best = Infinity, bestAt = 0, acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+    const u = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (len * len))) : 0;
+    const d = Math.hypot(a.x + dx * u - p.x, a.y + dy * u - p.y);
+    if (d < best) { best = d; bestAt = acc + u * len; }
+    acc += len;
+  }
+  return acc ? bestAt / acc : 0;
+}
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 function pointInPolygon(p: P, poly: P[]): boolean {
@@ -131,7 +181,7 @@ function wobbleRing(ring: P[], amplitude: number, rand: () => number): P[] {
 
 const pathsToPts = (paths: Paths64): P[][] => paths.map((p) => p.map((q) => ({ x: q.x, y: q.y })));
 
-const LAND_STYLE_KEYS: (keyof LandStyle)[] = ['seaColor', 'seaOpacity', 'coastColor', 'coastWidth', 'roughness', 'waveCount', 'waveSpacing', 'innerShade', 'shallow', 'grain', 'grid', 'rhumb'];
+const LAND_STYLE_KEYS: (keyof LandStyle)[] = ['seaColor', 'seaOpacity', 'coastColor', 'coastWidth', 'roughness', 'waveCount', 'waveSpacing', 'innerShade', 'shallow', 'shallowColor', 'shallowWidth', 'seaClouds', 'grain', 'grid', 'rhumb'];
 
 /**
  * Les commandes que l'IA peut appeler pour construire une carte.
@@ -419,11 +469,14 @@ export class MapApi {
       if (!(radius > 0)) throw new ApiError('brush.radius doit être positif.');
       shape = brushShape(pts.length >= 3 ? smoothCurve(pts, false, 16 * this.scale) : pts, radius);
       size = radius * 2;
+    } else if (a.islets) {
+      shape = this.isletShapes(a.islets, layer.land!.rings, wobble, rand);
+      size = 0; // irrégularités déjà appliquées îlot par îlot
     } else {
-      throw new ApiError('Donne polygon, circle ou brush.');
+      throw new ApiError('Donne polygon, circle, brush ou islets.');
     }
     if (!shape.length) throw new ApiError('Forme vide (points alignés ?).');
-    if (wobble > 0) {
+    if (wobble > 0 && size > 0) {
       const rings = pathsToPts(shape).map((r) => wobbleRing(r, wobble * size * 0.16, rand));
       shape = union(rings.map((r) => r.map((p) => ({ x: round(p.x), y: round(p.y) }))), FillRule.NonZero);
     }
@@ -434,10 +487,66 @@ export class MapApi {
     return { text: `${mode === 'add' ? 'Terre ajoutée' : 'Mer creusée'} sur « ${layer.name} » : ${after.length} contours, terre ≈ ${Math.round((surface / (this.doc.width * this.doc.height)) * 100)} % de la carte.` };
   }
 
+  /**
+   * Archipel : petites îles et rochers semés dans une zone de mer (polygon ou circle), sans toucher la terre
+   * existante ni se chevaucher. Beaucoup de petits, quelques plus gros ; chacun a son contour irrégulier.
+   */
+  private isletShapes(o: Args, rings: number[][], wobble: number, rand: () => number): Paths64 {
+    let inside: (p: P) => boolean;
+    let box: { x0: number; y0: number; x1: number; y1: number };
+    if (o.polygon) {
+      const poly = toPts(o.polygon, 3, 'islets.polygon');
+      inside = (p) => pointInPolygon(p, poly);
+      box = { x0: Math.min(...poly.map((p) => p.x)), y0: Math.min(...poly.map((p) => p.y)), x1: Math.max(...poly.map((p) => p.x)), y1: Math.max(...poly.map((p) => p.y)) };
+    } else if (o.circle) {
+      const { x, y, radius } = o.circle;
+      if (![x, y, radius].every(Number.isFinite) || radius <= 0) throw new ApiError('islets.circle : { x, y, radius } attendus.');
+      inside = (p) => Math.hypot(p.x - x, p.y - y) <= radius;
+      box = { x0: x - radius, y0: y - radius, x1: x + radius, y1: y + radius };
+    } else {
+      throw new ApiError('islets : donne une zone, polygon ou circle.');
+    }
+    const minR = Math.max(4, Number(o.minRadius ?? 18 * this.scale));
+    const maxR = Math.max(minR, Number(o.maxRadius ?? 140 * this.scale));
+    const count = clamp(round(o.count ?? 25), 1, 400);
+    const placed: { x: number; y: number; r: number }[] = [];
+    const inSea = (x: number, y: number) => !pointInRings(x, y, rings);
+    for (let tries = 0; tries < count * 60 && placed.length < count; tries++) {
+      const r = minR + (maxR - minR) * rand() ** 2.2; // surtout des petits
+      const c = { x: box.x0 + rand() * (box.x1 - box.x0), y: box.y0 + rand() * (box.y1 - box.y0) };
+      if (!inside(c) || !inSea(c.x, c.y)) continue;
+      // Garde un chenal autour : pas collé à la terre ni à un autre îlot.
+      let ok = true;
+      for (let k = 0; k < 10 && ok; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        ok = inSea(c.x + Math.cos(a) * r * 1.8, c.y + Math.sin(a) * r * 1.8);
+      }
+      if (!ok || placed.some((q) => Math.hypot(q.x - c.x, q.y - c.y) < (q.r + r) * 1.25)) continue;
+      placed.push({ ...c, r });
+    }
+    if (!placed.length) throw new ApiError('islets : aucune place libre en mer dans cette zone.');
+    const blobs = placed.map(({ x, y, r }) => {
+      // Ovale irrégulier, orienté au hasard, puis contour bosselé.
+      const n = 28, ax = r * (0.75 + rand() * 0.5), ay = r * (0.6 + rand() * 0.4), rot = rand() * Math.PI;
+      const ring: P[] = [];
+      for (let i = 0; i < n; i++) {
+        const t = (i / n) * Math.PI * 2;
+        const px = Math.cos(t) * ax, py = Math.sin(t) * ay;
+        ring.push({ x: x + px * Math.cos(rot) - py * Math.sin(rot), y: y + px * Math.sin(rot) + py * Math.cos(rot) });
+      }
+      return wobbleRing(ring, Math.max(0.15, wobble) * r * 0.45, rand).map((p) => ({ x: round(p.x), y: round(p.y) }));
+    });
+    return union(blobs, FillRule.NonZero);
+  }
+
   tool_land_style(a: Args): ApiResult {
     const layer = this.targetLayer(a.layer, 'land');
     const before = layer.land!.style;
-    const after = { ...before };
+    let after = { ...before };
+    if (a.preset !== undefined) {
+      if (!SEA_PRESETS[a.preset]) throw new ApiError(`preset inconnu : ${a.preset}. Disponibles : ${Object.keys(SEA_PRESETS).join(", ")}.`);
+      after = applySeaPreset(after, a.preset, this.scale);
+    }
     for (const k of LAND_STYLE_KEYS) if (a[k] !== undefined) (after as Record<string, unknown>)[k] = a[k];
     this.exec(setLandStyleCommand('Style terre & mer', layer.id, before, after), 'style terre & mer');
     return { text: `Style mis à jour : ${JSON.stringify(after)}` };
@@ -451,15 +560,15 @@ export class MapApi {
     const opts = { radius, hardness: clamp(a.hardness ?? 0.35, 0, 1), strength: clamp(a.strength ?? 0.8, 0.02, 1), erase: !!a.erase };
     const dabs = this.brushDabs(a, radius);
     maskStore.beginStroke();
-    for (const p of dabs) maskStore.dab(layer.id, def.id, this.doc.width, this.doc.height, p.x, p.y, opts);
+    for (const p of dabs) maskStore.dab(layer.id, def.id, this.doc.width, this.doc.height, p.x, p.y, p.w === undefined ? opts : { ...opts, strength: opts.strength * p.w });
     const cmd = maskStore.endStroke(opts.erase ? `Effacer ${def.label}` : `Peindre ${def.label}`);
     if (cmd) this.exec(cmd, `${opts.erase ? 'effacé' : 'peint'} : ${def.label}`);
     return { text: `${opts.erase ? 'Effacé' : 'Peint'} « ${def.label} » (${dabs.length} touches de rayon ${round(radius)}).` };
   }
 
   /** Touches de pinceau le long de traits (strokes) ou remplissant un polygone. */
-  private brushDabs(a: Args, radius: number): P[] {
-    const dabs: P[] = [];
+  private brushDabs(a: Args, radius: number): (P & { w?: number })[] {
+    const dabs: (P & { w?: number })[] = [];
     for (const stroke of (a.strokes ?? []) as Pt[][]) {
       const pts = toPts(stroke, 1, 'strokes');
       const line = pts.length >= 3 ? smoothCurve(pts, false, radius * 0.3) : pts;
@@ -476,8 +585,17 @@ export class MapApi {
       let step = radius * 0.6;
       const box = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
       step = Math.max(step, Math.sqrt(box / 2500)); // borne le nombre de touches
+      // Bord fondu : la force monte de 0 au bord du polygone à pleine force à « feather » vers l'intérieur (transition douce).
+      const feather = Math.max(0, Number(a.feather ?? radius * 2));
       for (let y = Math.min(...ys); y <= Math.max(...ys); y += step) {
-        for (let x = Math.min(...xs); x <= Math.max(...xs); x += step) if (pointInPolygon({ x, y }, poly)) dabs.push({ x, y });
+        for (let x = Math.min(...xs); x <= Math.max(...xs); x += step) {
+          if (!pointInPolygon({ x, y }, poly)) continue;
+          // Bruit : la lisière avance et recule (golfes de l'une dans l'autre) au lieu de suivre le polygone.
+          const e = feather > 0 ? clamp(distToPolyline({ x, y }, [...poly, poly[0]]) / feather + fbm(x * 0.6, y * 0.6) * 0.9, 0, 1) : 1;
+          // Au cube : les touches se chevauchent et s'additionnent, la lisière resterait sinon trop courte.
+          const w = (e * e * (3 - 2 * e)) ** 3;
+          if (w > 0.03) dabs.push({ x, y, w });
+        }
       }
     }
     if (!dabs.length) throw new ApiError('Donne strokes (liste de tracés [[x, y], …]) ou polygon.');
@@ -502,7 +620,7 @@ export class MapApi {
     const opts = { radius, hardness: clamp(a.hardness ?? 0, 0, 1), strength: 1 - Math.pow(1 - target, 0.3), erase: !!a.erase, color };
     const dabs = this.brushDabs(a, radius);
     maskStore.beginStroke();
-    for (const p of dabs) maskStore.tintDab(layer.id, channel, this.doc.width, this.doc.height, p.x, p.y, opts);
+    for (const p of dabs) maskStore.tintDab(layer.id, channel, this.doc.width, this.doc.height, p.x, p.y, p.w === undefined ? opts : { ...opts, strength: opts.strength * p.w });
     const label = opts.erase ? 'Effacer lumière & ombre' : `Peindre : ${TINT_LABELS[mode].toLowerCase()}`;
     const cmd = maskStore.endStroke(label);
     if (cmd) this.exec(cmd, label);
@@ -564,6 +682,8 @@ export class MapApi {
     // Zone : polygone, cercle ou bande le long d'une ligne (chaîne de montagnes, lisière…).
     let inside: (p: P) => boolean;
     let box: { x0: number; y0: number; x1: number; y1: number };
+    /** Facteur de taille selon la position (chaîne qui s'effile aux deux bouts). */
+    let sizeAt: (p: P) => number = () => 1;
     if (a.polygon) {
       const poly = toPts(a.polygon, 3, 'polygon');
       inside = (p) => pointInPolygon(p, poly);
@@ -577,6 +697,10 @@ export class MapApi {
       const pts = raw.length >= 3 ? smoothCurve(raw, false, 24 * this.scale) : raw;
       const half = Number(a.line.width ?? size * 1.5) / 2;
       inside = (p) => distToPolyline(p, pts) <= half;
+      if (a.line.taper !== false && pts.length >= 2) {
+        const tMin = clamp(Number(a.line.taperMin ?? 0.5), 0.1, 1);
+        sizeAt = (p) => tMin + (1 - tMin) * Math.sin(Math.PI * lineParam(p, pts));
+      }
       box = { x0: Math.min(...pts.map((p) => p.x)) - half, y0: Math.min(...pts.map((p) => p.y)) - half, x1: Math.max(...pts.map((p) => p.x)) + half, y1: Math.max(...pts.map((p) => p.y)) + half };
     } else {
       throw new ApiError('Donne une zone : polygon, circle ou line { points, width }.');
@@ -610,12 +734,14 @@ export class MapApi {
       const asset = assets[Math.floor(rand() * assets.length)];
       stamps.push({
         id: newId(), asset: asset.key, x: round(p.x), y: round(p.y),
-        size: round(size * (1 + (rand() * 2 - 1) * jitter)),
+        size: Math.max(4, round(size * sizeAt(p) * (1 + (rand() * 2 - 1) * jitter))),
         rotation: a.rotationJitter ? round((rand() * 2 - 1) * a.rotationJitter) : 0,
         flipX: a.flip !== false && canRandomFlip(asset.key) && rand() < 0.5,
       });
     }
     if (!stamps.length) throw new ApiError(`Aucune place trouvée (zone trop petite, hors ${terrain === 'land' ? 'terre' : 'mer'}, ou déjà remplie).`);
+    // Du haut vers le bas de la carte : les éléments plus bas passent devant (relief lisible).
+    stamps.sort((s, t) => s.y - t.y);
     this.exec(addItemsCommand(layer.id, 'stamps', stamps, `Disperser ${stamps.length} tampons`), `${stamps.length} tampons dispersés`);
     return { text: `${stamps.length} tampons dispersés sur « ${layer.name} »${a.count && stamps.length < a.count ? ` (${a.count} demandés : la zone est pleine)` : ''}.` };
   }
@@ -633,7 +759,10 @@ export class MapApi {
       const style: PathStyle = { ...structuredClone(preset.style), width: Math.max(1, round(preset.style.width * this.scale)) };
       for (const k of ['color', 'width', 'dash', 'taper', 'smooth', 'opacity', 'branches', 'cliff', 'fissure', 'flip', 'mist', 'carve'] as const) if (it[k] !== undefined) (style as unknown as Args)[k] = it[k];
       const closed = !!it.closed;
-      const points = toPts(it.points, closed ? 3 : 2, 'points').map((p) => ({ x: round(p.x), y: round(p.y) }));
+      let raw = toPts(it.points, closed ? 3 : 2, 'points');
+      const amount = clamp(Number(it.meander ?? 0), 0, 1);
+      if (amount > 0 && !closed) raw = meander(raw, amount, style.width, mulberry32(round(it.seed ?? Math.random() * 1e9)));
+      const points = raw.map((p) => ({ x: round(p.x), y: round(p.y) }));
       groups.set(layer.id, [...(groups.get(layer.id) ?? []), { id: newId(), points, closed, style }]);
     }
     this.exec(batchCommand(`Tracer ${list.length} chemin(s)`, [...groups].map(([id, paths]) => addItemsCommand(id, 'paths', paths))), `${list.length} tracé(s)`);
@@ -726,7 +855,7 @@ export class MapApi {
 
 /** Type d'un tracé d'après son style (pour get_map et move_items). */
 function pathType(st: PathStyle): string {
-  if (st.mist) return 'mist';
+  if (st.mist) return st.cloud ? 'cloud' : 'mist';
   if (st.cliff) return 'cliff';
   if (st.fissure) return 'fissure';
   if (st.taper) return 'river';

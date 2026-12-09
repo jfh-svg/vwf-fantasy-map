@@ -176,9 +176,11 @@
                 <button id="land-clear" title="Effacer toute la terre">Tout en mer</button>
               </div>
               <h3>Style des côtes</h3>
+              <div class="tint-chips" id="land-sea-presets"></div>
               <div class="row colors">
                 <label class="row">Mer <input id="land-sea-color" type="color" /></label>
                 <label class="row">Trait <input id="land-coast-color" type="color" /></label>
+                <label class="row">Halo <input id="land-shallow-color" type="color" /></label>
               </div>
               <label class="slider">Opacité de la mer <span data-for="seaOpacity"></span>
                 <input id="land-sea-opacity" type="range" min="0" max="1" step="0.01" /></label>
@@ -194,6 +196,10 @@
                 <input id="land-shade" type="range" min="0" max="1" step="0.01" /></label>
               <label class="slider">Eau peu profonde <span data-for="shallow"></span>
                 <input id="land-shallow" type="range" min="0" max="1" step="0.01" /></label>
+              <label class="slider">Largeur du halo <span data-for="shallowWidth"></span>
+                <input id="land-shallow-width" type="range" min="0" max="600" step="2" /></label>
+              <label class="slider">Nuages sur la mer <span data-for="seaClouds"></span>
+                <input id="land-sea-clouds" type="range" min="0" max="1" step="0.01" /></label>
               <label class="slider">Grain <span data-for="grain"></span>
                 <input id="land-grain" type="range" min="0" max="1" step="0.01" /></label>
               <label class="slider">Quadrillage de la mer <span data-for="grid"></span>
@@ -229,6 +235,15 @@
             </label>
             <label class="row"><input id="stamp-flip" type="checkbox" /> Miroir <span class="muted">(F)</span></label>
             <label class="row"><input id="stamp-random" type="checkbox" /> Variation aléatoire</label>
+            <div id="stamp-random-settings">
+              <label class="slider">Écart de taille <span id="stamp-sizevar-value"></span>
+                <input id="stamp-sizevar" type="range" min="0" max="0.6" step="0.01" /></label>
+              <label class="slider">Dispersion <span id="stamp-scatter-value"></span>
+                <input id="stamp-scatter" type="range" min="0" max="1" step="0.01" /></label>
+            </div>
+            <label class="slider">Espacement en glissant <span id="stamp-spacing-value"></span>
+              <input id="stamp-spacing" type="range" min="0.2" max="1.5" step="0.05" /></label>
+            <label class="row"><input id="stamp-taper" type="checkbox" /> Effiler les bouts du trait <span class="muted">(chaînes)</span></label>
             <label class="row"><input id="stamp-fill" type="checkbox" /> Intérieur opaque</label>
             <ul class="hint">
               <li>Glisser : peindre plusieurs éléments</li>

@@ -11,8 +11,16 @@ export interface StampSettings {
   size: number;
   rotation: number;
   flipX: boolean;
-  /** Varie légèrement taille et miroir à chaque pose (forêts, chaînes de montagnes…). */
+  /** Varie taille, position et miroir à chaque pose (forêts, chaînes de montagnes…). */
   randomize: boolean;
+  /** Écart de taille aléatoire, ± fraction de la taille (0–0.6). */
+  sizeVariation: number;
+  /** Décalage aléatoire de position en glissant, en fraction de la taille (0–1). */
+  scatter: number;
+  /** Distance entre deux poses en glissant, en fraction de la taille (0.2–1.5). */
+  spacing: number;
+  /** En glissant : tampons plus petits aux deux bouts du trait (chaîne qui s'effile). */
+  taper: boolean;
 }
 
 export interface EraserSettings {
@@ -63,7 +71,10 @@ export interface SelectionItem {
 /** État de l'éditeur qui ne fait pas partie de la carte (calque actif, outil…). */
 export class EditorState {
   tool: Tool = 'select';
-  stamp: StampSettings = { asset: null, size: 256, rotation: 0, flipX: false, randomize: true };
+  stamp: StampSettings = {
+    asset: null, size: 256, rotation: 0, flipX: false, randomize: true,
+    sizeVariation: 0.15, scatter: 0.15, spacing: 0.6, taper: false,
+  };
   eraser: EraserSettings = { radius: 200, activeLayerOnly: false };
   land: LandSettings = { mode: 'add', shape: 'brush', radius: 300 };
   paint: PaintSettings = { texture: 'grass', radius: 400, hardness: 0.3, strength: 0.6, erase: false };

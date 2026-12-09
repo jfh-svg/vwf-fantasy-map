@@ -129,7 +129,7 @@ export function setupLayersPanel(store: Store, editor: EditorState, library: Ass
   // --- Éléments d'un calque déplié ---
   const pathName = (p: MapPath) => {
     const st = p.style;
-    if (st.mist) return 'Brume';
+    if (st.mist) return st.cloud ? 'Nuages' : 'Brume';
     if (st.cliff) return 'Falaise';
     if (st.fissure) return 'Faille';
     if (st.taper) return 'Rivière';

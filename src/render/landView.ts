@@ -1,13 +1,15 @@
 import { Container, Graphics, Rectangle, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { ClipType, FillRule, PolyTree64, booleanOpWithPolyTree, type Paths64, type PolyPath64 } from 'clipper2-ts';
 import type { LandData } from '../doc/document';
-import { buildCoast, carveLand, flat, type CoastGeometry, type LandShape } from '../geo/land';
-import { createGrainCanvas } from './parchment';
+import { buildCoast, carveLand, flat, SHALLOW_BANDS, type CoastGeometry, type LandShape } from '../geo/land';
+import { createGrainCanvas, createSeaCloudCanvas } from './parchment';
 import { MASK_SCALE, type Mask } from '../paint/maskStore';
 import { textureDef, textureTile } from '../paint/textures';
 
 let grainTexture: Texture | null = null;
 const grain = () => (grainTexture ??= Texture.from(createGrainCanvas()));
+let cloudTexture: Texture | null = null;
+const seaCloud = () => (cloudTexture ??= Texture.from(createSeaCloudCanvas()));
 
 /**
  * Affichage d'un calque « Terre & mer » :
@@ -26,6 +28,7 @@ export class LandView {
   private view: ViewRect | null = null;
   private mapSize = { width: 0, height: 0 };
   private seaGrain: TilingSprite;
+  private seaClouds: TilingSprite;
   private landGrain: TilingSprite;
   private shallow = new Graphics();
   private waves = new Graphics();
@@ -49,27 +52,29 @@ export class LandView {
     this.seaGrain = new TilingSprite({ texture: grain(), width: 1, height: 1 });
     this.landGrain = new TilingSprite({ texture: grain(), width: 1, height: 1 });
     for (const s of [this.seaGrain, this.landGrain]) s.tileScale.set(1.5);
+    this.seaClouds = new TilingSprite({ texture: seaCloud(), width: 1, height: 1 });
     this.landGroup.addChild(this.landFill, this.landPaint, this.landGrain, this.shade, this.mask);
     this.landGroup.mask = this.mask;
-    this.container.addChild(this.sea, this.seaPaint, this.seaGrain, this.shallow, this.waves, this.dress, this.landGroup, this.coastLine);
+    this.container.addChild(this.sea, this.seaPaint, this.seaClouds, this.seaGrain, this.shallow, this.waves, this.dress, this.landGroup, this.coastLine);
   }
 
   /** `cuts` : lits des rivières qui creusent la terre ; `cutsKey` change quand ils changent. */
   update(land: LandData, width: number, height: number, cuts: number[][] = [], cutsKey = ''): void {
     const st = land.style;
-    const geomKey = `${st.roughness}|${st.waveCount}|${st.waveSpacing}|${st.coastWidth}`;
+    const shallowWidth = st.shallowWidth ?? st.waveSpacing * 1.3;
+    const geomKey = `${st.roughness}|${st.waveCount}|${st.waveSpacing}|${st.coastWidth}|${shallowWidth}`;
     let changed = false;
     if (land.rings !== this.ringsRef || geomKey !== this.geometryKey) {
       this.ringsRef = land.rings;
       this.geometryKey = geomKey;
-      this.geometry = land.rings.length ? buildCoast(land.rings, st.roughness, st.waveCount, st.waveSpacing, st.coastWidth) : null;
+      this.geometry = land.rings.length ? buildCoast(land.rings, st.roughness, st.waveCount, st.waveSpacing, st.coastWidth, shallowWidth) : null;
       changed = true;
     }
     // Le creusement est recalculé à part : modifier une rivière ne refait pas toute la côte.
     if (this.geometry !== this.shapeGeometry || cutsKey !== this.shapeKey) {
       this.shapeGeometry = this.geometry;
       this.shapeKey = cutsKey;
-      this.shape = this.geometry ? carveLand(this.geometry.coast, cuts, st.coastWidth) : null;
+      this.shape = this.geometry ? carveLand(this.geometry.coast, cuts) : null;
       changed = true;
     }
     const drawKey = `${JSON.stringify(st)}|${width}|${height}`;
@@ -92,6 +97,13 @@ export class LandView {
       s.alpha = st.grain ?? 0;
       s.visible = s.alpha > 0;
     }
+    // Nuages de la mer : un motif couvre environ la moitié de la carte (grandes masses, raccord peu visible).
+    const clouds = this.seaClouds;
+    clouds.width = width;
+    clouds.height = height;
+    clouds.tileScale.set(Math.max(width, height) / 2 / clouds.texture.width);
+    clouds.alpha = Math.min(1, st.seaClouds ?? 0);
+    clouds.visible = clouds.alpha > 0;
 
     for (const gfx of [this.shallow, this.waves, this.dress, this.shade, this.mask, this.coastLine]) gfx.clear();
     drawSeaDressing(this.dress, st, width, height);
@@ -105,8 +117,10 @@ export class LandView {
     };
 
     // Eau peu profonde : bandes pleines empilées (dégradé), recouvertes côté terre.
-    if (st.shallow > 0) {
-      for (const band of g.shallow) fillPaths(this.shallow, band, { color: 0xffffff, alpha: 0.14 * st.shallow });
+    // Chaque bande est très transparente : leur empilement atteint 0,6 × shallow au ras de la côte.
+    if (st.shallow > 0 && g.shallow.length) {
+      const alpha = 1 - Math.pow(1 - Math.min(0.95, 0.6 * st.shallow), 1 / SHALLOW_BANDS.length);
+      for (const band of g.shallow) fillPaths(this.shallow, band, { color: st.shallowColor ?? '#ffffff', alpha });
     }
 
     // Vagues : de plus en plus fines et pâles en s'éloignant.
@@ -120,7 +134,9 @@ export class LandView {
 
     // Ombre côtière à l'intérieur des terres (et le long des berges) : bandes pleines empilées.
     if (st.innerShade > 0) {
-      for (const band of shape.shade) fillPaths(this.shade, band, { color: st.coastColor, alpha: 0.13 * st.innerShade });
+      // Trait large centré sur les contours (côtes et berges) : le masque de la terre n'en garde que la moitié intérieure.
+      // (Un remplissage de bandes échouait autour des rivières creusées, qui forment des trous étroits dans la terre.)
+      for (const k of [7, 3]) strokeAll(this.shade, shape.outline, { width: st.coastWidth * k * 2, color: st.coastColor, alpha: 0.13 * st.innerShade, join: 'round' });
     }
 
     strokeAll(this.coastLine, shape.outline, { width: st.coastWidth, color: st.coastColor, join: 'round' });

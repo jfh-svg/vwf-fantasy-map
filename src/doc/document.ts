@@ -131,6 +131,8 @@ export interface PathStyle {
   flip?: boolean;
   /** Brume : volutes douces le long du tracé (ouvert) ou dans la zone (fermé) ; width = largeur du banc / taille des volutes. */
   mist?: boolean;
+  /** Nuages (avec mist) : cumulus éclairés au lieu de brume ; width = taille d'un amas. */
+  cloud?: boolean;
   /** Rivière : creuse la terre le long du tracé et laisse voir la mer (et ses textures) dessous. */
   carve?: boolean;
 }
@@ -150,6 +152,7 @@ export const PATH_PRESETS: Record<string, { label: string; style: PathStyle }> =
   fissure: { label: 'Faille', style: { color: '#1f1915', width: 28, dash: [], taper: false, smooth: true, opacity: 1, fissure: true, branches: true, cliff: false } },
   cliff: { label: 'Falaise', style: { color: '#5e3f24', width: 180, dash: [], taper: false, smooth: true, opacity: 1, fissure: false, branches: false, cliff: true } },
   mist: { label: 'Brume', style: { color: '#f3f1ec', width: 360, dash: [], taper: false, smooth: true, opacity: 0.35, fissure: false, branches: false, cliff: false, mist: true } },
+  cloud: { label: 'Nuages', style: { color: '#fbfaf6', width: 420, dash: [], taper: false, smooth: true, opacity: 0.9, fissure: false, branches: false, cliff: false, mist: true, cloud: true } },
 };
 
 /** Apparence de la terre et de la mer (en pixels de carte). */
@@ -166,6 +169,12 @@ export interface LandStyle {
   innerShade: number;
   /** Halo d'eau peu profonde le long de la côte (0–1). */
   shallow: number;
+  /** Couleur du halo côtier (absent = blanc, comme avant). */
+  shallowColor?: string;
+  /** Largeur du halo côtier, en pixels de carte (absent = 1,3 × l'espacement des vagues). */
+  shallowWidth?: number;
+  /** Nuages et reflets clairs sur la mer, avec des creux plus sombres (0–1 ; absent = aucun). */
+  seaClouds?: number;
   /** Grain fin par-dessus la terre et la mer, pour casser l'effet lisse (0–1). */
   grain: number;
   /** Habillage de la mer : quadrillage discret (0–1, opacité). */
@@ -180,6 +189,25 @@ export interface LandData {
   style: LandStyle;
 }
 
+/**
+ * Ambiances de mer : couleur et opacité de l'eau, halo côtier, nuages. Le reste du style (côtes, vagues) est gardé.
+ * La largeur du halo est en pixels pour une carte de 8192 px (mise à l'échelle de la carte à l'application).
+ */
+export const SEA_PRESETS: Record<string, { label: string; style: Partial<LandStyle> }> = {
+  parchment: { label: 'Parchemin', style: { seaColor: '#6f93a3', seaOpacity: 0.55, shallow: 0.5, shallowColor: '#ffffff', shallowWidth: 58, seaClouds: 0 } },
+  navy: { label: 'Marine', style: { seaColor: '#163f6b', seaOpacity: 0.92, shallow: 0.95, shallowColor: '#7fd6d2', shallowWidth: 260, seaClouds: 0.55 } },
+  lagoon: { label: 'Lagon', style: { seaColor: '#1f7f98', seaOpacity: 0.88, shallow: 1, shallowColor: '#bff5e6', shallowWidth: 320, seaClouds: 0.35 } },
+  northern: { label: 'Mer du Nord', style: { seaColor: '#3d5a6e', seaOpacity: 0.9, shallow: 0.7, shallowColor: '#c9dde6', shallowWidth: 180, seaClouds: 0.5 } },
+  night: { label: 'Nuit', style: { seaColor: '#101c33', seaOpacity: 0.95, shallow: 0.8, shallowColor: '#5b86b8', shallowWidth: 220, seaClouds: 0.45 } },
+};
+
+/** Style complet après application d'une ambiance de mer ; scale = taille de la carte / 8192. */
+export function applySeaPreset(style: LandStyle, id: string, scale: number): LandStyle {
+  const p = SEA_PRESETS[id]?.style;
+  if (!p) return style;
+  return { ...style, ...p, shallowWidth: Math.round((p.shallowWidth ?? 58) * scale) };
+}
+
 export function defaultLandStyle(scale = 1): LandStyle {
   return {
     seaColor: '#6f93a3',
@@ -191,6 +219,9 @@ export function defaultLandStyle(scale = 1): LandStyle {
     waveSpacing: Math.round(45 * scale),
     innerShade: 0.5,
     shallow: 0.5,
+    shallowColor: '#ffffff',
+    shallowWidth: Math.round(58 * scale),
+    seaClouds: 0,
     grain: 0.5,
     grid: 0,
     rhumb: 0,

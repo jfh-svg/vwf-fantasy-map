@@ -1,4 +1,4 @@
-import type { LandStyle, Layer } from '../doc/document';
+import { applySeaPreset, SEA_PRESETS, type LandStyle, type Layer } from '../doc/document';
 import { setLandCommand, setLandStyleCommand } from '../doc/land';
 import type { Store } from '../doc/store';
 import type { EditorState } from '../editor';
@@ -9,6 +9,9 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const SIZE_MIN = 16, SIZE_MAX = 4096;
 const toSlider = (v: number) => Math.round((Math.log(v / SIZE_MIN) / Math.log(SIZE_MAX / SIZE_MIN)) * 1000);
 const fromSlider = (v: number) => Math.round(SIZE_MIN * Math.pow(SIZE_MAX / SIZE_MIN, v / 1000));
+
+/** Valeurs affichées pour les réglages absents d'un style (cartes plus anciennes). */
+const FALLBACK: Partial<LandStyle> = { shallowColor: '#ffffff', shallowWidth: 58, seaClouds: 0 };
 
 /** Réglages de l'outil Terre et style des côtes du calque actif. */
 export function setupLandPanel(store: Store, editor: EditorState): void {
@@ -77,9 +80,28 @@ export function setupLandPanel(store: Store, editor: EditorState): void {
   bind('land-wave-spacing', 'waveSpacing', 'Espacement des vagues', px);
   bind('land-shade', 'innerShade', 'Ombre côtière', pct);
   bind('land-shallow', 'shallow', 'Eau peu profonde', pct);
+  bind('land-shallow-color', 'shallowColor', 'Couleur du halo');
+  bind('land-shallow-width', 'shallowWidth', 'Largeur du halo', px);
+  bind('land-sea-clouds', 'seaClouds', 'Nuages sur la mer', pct);
   bind('land-grain', 'grain', 'Grain', pct);
   bind('land-grid', 'grid', 'Quadrillage de la mer', pct);
   bind('land-rhumb', 'rhumb', 'Lignes de navigation', pct);
+
+  // Ambiances de mer : un clic applique couleur, opacité, halo et nuages (une entrée d'historique).
+  const presetBox = $('land-sea-presets');
+  presetBox.classList.add('sea-presets');
+  for (const [id, p] of Object.entries(SEA_PRESETS)) {
+    const b = document.createElement('button');
+    b.textContent = p.label;
+    b.style.background = p.style.seaColor ?? '';
+    b.onclick = () => {
+      const layer = landLayer();
+      if (!layer || layer.locked) return;
+      const scale = Math.max(store.doc.width, store.doc.height) / 8192;
+      store.execute(setLandStyleCommand(`Mer : ${p.label}`, layer.id, layer.land.style, applySeaPreset(layer.land.style, id, scale)));
+    };
+    presetBox.appendChild(b);
+  }
 
   const render = () => {
     section.hidden = editor.tool !== 'land';
@@ -97,7 +119,7 @@ export function setupLandPanel(store: Store, editor: EditorState): void {
     for (const { input, key, format } of bindings) {
       input.disabled = !layer;
       if (!layer) continue;
-      const v = layer.land.style[key];
+      const v = layer.land.style[key] ?? FALLBACK[key];
       if (input !== document.activeElement || input.type === 'color') input.value = String(v);
       const label = section.querySelector<HTMLElement>(`[data-for="${key}"]`);
       if (label && typeof v === 'number') label.textContent = format(v);

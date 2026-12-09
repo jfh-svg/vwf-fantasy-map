@@ -38,6 +38,14 @@ export function setupAssetPanel(store: Store, editor: EditorState, library: Asse
   const flip = $<HTMLInputElement>('stamp-flip');
   const randomize = $<HTMLInputElement>('stamp-random');
   const fill = $<HTMLInputElement>('stamp-fill');
+  const randomSettings = $('stamp-random-settings');
+  const sizeVar = $<HTMLInputElement>('stamp-sizevar');
+  const sizeVarValue = $('stamp-sizevar-value');
+  const scatter = $<HTMLInputElement>('stamp-scatter');
+  const scatterValue = $('stamp-scatter-value');
+  const spacing = $<HTMLInputElement>('stamp-spacing');
+  const spacingValue = $('stamp-spacing-value');
+  const taper = $<HTMLInputElement>('stamp-taper');
 
   // --- Outils ---
   toolSelect.onclick = () => editor.setTool('select');
@@ -156,6 +164,10 @@ export function setupAssetPanel(store: Store, editor: EditorState, library: Asse
   flip.onchange = () => editor.setStamp({ flipX: flip.checked });
   randomize.onchange = () => editor.setStamp({ randomize: randomize.checked });
   fill.onchange = () => library.setFillInterior(fill.checked);
+  sizeVar.oninput = () => editor.setStamp({ sizeVariation: Number(sizeVar.value) });
+  scatter.oninput = () => editor.setStamp({ scatter: Number(scatter.value) });
+  spacing.oninput = () => editor.setStamp({ spacing: Number(spacing.value) });
+  taper.onchange = () => editor.setStamp({ taper: taper.checked });
 
   let lastAsset: string | null = null;
   const renderEditor = () => {
@@ -178,6 +190,14 @@ export function setupAssetPanel(store: Store, editor: EditorState, library: Asse
     rotationValue.textContent = `${st.rotation}°`;
     flip.checked = st.flipX;
     randomize.checked = st.randomize;
+    randomSettings.hidden = !st.randomize;
+    sizeVar.value = String(st.sizeVariation);
+    sizeVarValue.textContent = `± ${Math.round(st.sizeVariation * 100)} %`;
+    scatter.value = String(st.scatter);
+    scatterValue.textContent = `${Math.round(st.scatter * 100)} %`;
+    spacing.value = String(st.spacing);
+    spacingValue.textContent = `${Math.round(st.spacing * 100)} %`;
+    taper.checked = st.taper;
     if (st.asset !== lastAsset) {
       lastAsset = st.asset;
       grid.querySelectorAll<HTMLElement>('.asset').forEach((b) => b.classList.toggle('selected', b.dataset.key === st.asset));

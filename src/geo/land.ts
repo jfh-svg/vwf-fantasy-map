@@ -77,14 +77,15 @@ export interface LandShape {
   outline: Paths64;
   /** Hiérarchie îles / lacs pour remplir la terre avec ses trous. */
   tree: PolyTree64;
-  /** Bandes d'ombre côté terre, le long des côtes et des berges (de la plus large à la plus étroite). */
-  shade: Paths64[];
 }
 
 const ARC = 1.5;
 const inflate = (p: Paths64, d: number) => inflatePaths(p, d, JoinType.Round, EndType.Polygon, 2, ARC);
 
-export function buildCoast(rings: number[][], roughness: number, waveCount: number, waveSpacing: number, coastWidth: number): CoastGeometry {
+/** Fractions de la largeur du halo côtier : une bande par fraction. */
+export const SHALLOW_BANDS = [1, 0.88, 0.77, 0.67, 0.57, 0.48, 0.39, 0.3, 0.22, 0.14];
+
+export function buildCoast(rings: number[][], roughness: number, waveCount: number, waveSpacing: number, coastWidth: number, shallowWidth = waveSpacing * 1.3): CoastGeometry {
   const base = ringsToPaths(rings);
   let coast = union(roughen(base, roughness * 160, 8), FillRule.NonZero);
   // Ouverture morphologique : supprime les petites épines laissées par le bruit.
@@ -95,13 +96,13 @@ export function buildCoast(rings: number[][], roughness: number, waveCount: numb
   const waves: Paths64[] = [];
   for (let i = 1; i <= waveCount; i++) waves.push(simplifyPaths(inflate(coast, waveSpacing * i), ARC, true));
 
-  // La terre (opaque) recouvre la partie intérieure : un simple gonflement suffit.
-  const shallow = [1.3, 0.65].map((k) => simplifyPaths(inflate(coast, waveSpacing * k), ARC, true));
+  // Halo : bandes de plus en plus larges, empilées (dégradé doux) ; la terre (opaque) recouvre la partie intérieure.
+  const shallow = shallowWidth > 0 ? SHALLOW_BANDS.map((k) => simplifyPaths(inflate(coast, shallowWidth * k), ARC, true)) : [];
   return { coast, waves, shallow };
 }
 
 /** Retire de la terre les lits des rivières (polygones à plat [x0, y0, x1, y1, …]). */
-export function carveLand(coast: Paths64, cuts: number[][], coastWidth: number): LandShape {
+export function carveLand(coast: Paths64, cuts: number[][]): LandShape {
   let outline = coast;
   if (cuts.length) {
     const beds = union(ringsToPaths(cuts.map((c) => c.map(Math.round))), FillRule.NonZero);
@@ -109,6 +110,5 @@ export function carveLand(coast: Paths64, cuts: number[][], coastWidth: number):
   }
   const tree = new PolyTree64();
   booleanOpWithPolyTree(ClipType.Union, outline, null, tree, FillRule.NonZero);
-  const shade = [7, 3].map((k) => difference(outline, inflate(outline, -coastWidth * k), FillRule.NonZero));
-  return { outline, tree, shade };
+  return { outline, tree };
 }

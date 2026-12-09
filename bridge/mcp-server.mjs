@@ -168,20 +168,31 @@ Méthode conseillée pour créer une carte à partir d'une histoire :
 1. get_map pour l'état actuel (calques, contenu existant, calques verrouillés). Ne détruis pas le travail existant sans accord.
    Si un croquis existe, regarde-le avec view(overlay: true) et suis-le.
 2. Lis l'histoire et fais un plan : régions, reliefs, forêts, fleuves (de la source vers la mer), villes, routes, noms.
-3. Terre : land avec des polygones (8–25 points suffisent ; smooth et wobble rendent les côtes naturelles). Ajoute les îles,
+3. Terre : land avec des polygones (8–25 points pour une ébauche ; smooth et wobble rendent les côtes naturelles). Ajoute les îles,
    creuse golfes, lacs et mers intérieures avec mode "remove". Vérifie avec view.
+   Pour une côte précise (forme imposée par l'utilisateur, détails) : polygones de 50–300 points avec smooth false et wobble 0,
+   puis retouches au pinceau (land brush, petit rayon, add ou remove) en zoomant avec view region. Aucune limite de points.
+   Archipels, îlots et rochers en mer (une carte riche en a beaucoup) : land islets sur une zone de mer, en un seul appel
+   (count 15–60 ; minRadius petit pour des rochers). Places-en le long des côtes découpées et entre les îles.
 4. Textures : paint par grandes zones. Deux familles : « parchemin » (teintes pâles) et « peint » (couleurs vives assorties
    aux tampons Anima peints). Avec des tampons Anima, utilise la famille « peint » et couvre bien toute la terre et la mer.
 5. Reliefs et forêts : scatter_stamps (line pour une chaîne de montagnes, polygon pour une forêt). Regarde les assets
    avec view_assets avant de choisir ; les assets du dossier de l'utilisateur (source "folder") sont les siens : préfère-les quand ils conviennent.
    Falaises et plateaux (catégories « Falaises… ») : seuls, ils ressemblent à des murs. Couvre toujours le dessus d'un plateau
    (forêt dense avec scatter_stamps, ou au minimum quelques arbres et rochers) pour qu'on lise un relief.
+   Forêts denses et variées : plusieurs scatter_stamps qui se recouvrent en partie, chacun avec 3–6 assets mêlés (bosquets,
+   forêts denses, lisières), spacing 0.3–0.4 × size pour que les cimes se touchent ; varie les essences par région
+   (forêt sombre au cœur, bosquets clairs en lisière) et laisse des clairières. Couvre de grandes surfaces.
 6. Fleuves et routes : add_paths (preset river / road / trail / border). Les fleuves partent de la source (fin) vers l'embouchure (large).
+   Rivières naturelles : meander 0.5–0.8 (elles serpentent d'elles-mêmes entre tes points) ; donne aussi des affluents
+   (petits river qui rejoignent le fleuve) et des deltas (plusieurs bras à l'embouchure).
    Falaises, plateaux, côtes escarpées, canyons : add_paths preset cliff. Le tracé suit le BORD DU HAUT du plateau ; une bande
    de terre translucide s'y accole vers le bas de la carte (flip: true pour l'autre côté ; tracé fermé = vers l'extérieur).
    width = largeur de la bande, 100–250 sur 8192 px. Garnis le dessus (forêt, arbres).
    Failles, crevasses, terre fendue : add_paths preset fissure (trait irrégulier et ramifié, 4–10 points suffisent ; width 15–40 sur 8192 px).
    Brume (vallées, marais, côtes, sommets) : add_paths preset mist, à poser en dernier sur un calque au-dessus des tampons.
+   Nuages (ciel au-dessus de la carte) : add_paths preset cloud, sur le même calque du dessus ; quelques bancs
+   épars (bords de carte, au-dessus des mers, accrochés aux sommets), pas une couverture uniforme. Mer lumineuse : land_style preset navy.
 7. Villes et lieux : place_stamps. 8. Noms : add_labels avec les presets (royaume, region, ville, village, mer, montagne, foret, lieu).
 Après chaque étape, appelle view (vue d'ensemble, ou region pour zoomer) pour vérifier le rendu et corriger.
 Les calques verrouillés appartiennent à l'utilisateur : n'y touche pas. N'enregistre pas le fichier : l'utilisateur le fera.
@@ -253,18 +264,26 @@ register('undo', 'Annule les dernières actions (les tiennes comme celles de l\'
   steps: z.number().optional(),
 });
 
-register('land', "Ajoute de la terre (mode add) ou creuse la mer (mode remove). Forme : polygon (contour, 8–25 points), circle, ou brush (bande le long de points, ex. isthme ou détroit). smooth (défaut true) arrondit le polygone ; wobble 0–1 (défaut 0.35) le rend irrégulier et naturel ; seed pour reproduire.", {
+register('land', "Ajoute de la terre (mode add) ou creuse la mer (mode remove). Forme : islets (archipel : semis de petites îles et rochers dans une zone de mer, en un seul appel), polygon (contour, autant de points que nécessaire : 8–25 pour une ébauche, 50–300 pour suivre une côte précise), circle, ou brush (bande le long de points, ex. isthme ou détroit). smooth (défaut true) arrondit le polygone ; wobble 0–1 (défaut 0.35) le rend irrégulier et naturel ; seed pour reproduire. Pour un contrôle précis : smooth false + wobble 0, la forme suit exactement les points donnés. Retouche fine d'une côte (cap, anse, crique, estuaire, lisser un bord) : brush avec un petit rayon (10–80 px sur 8192) le long du bord, en add pour gagner sur la mer et en remove pour grignoter la terre, wobble 0–0.15 ; vérifie avec view (region) zoomé sur la zone. Le découpage visuel des côtes vient en plus de land_style.roughness.", {
   mode: z.enum(['add', 'remove']).optional(),
   polygon: points.optional(),
   circle: circle.optional(),
   brush: z.object({ points, radius: z.number() }).optional(),
+  islets: z.object({
+    polygon: points.optional(),
+    circle: circle.optional(),
+    count: z.number().optional().describe("Nombre d'îlots (défaut 25)"),
+    minRadius: z.number().optional().describe('Rayon des plus petits (rochers), défaut 18 px sur 8192'),
+    maxRadius: z.number().optional().describe('Rayon des plus grands, défaut 140 px sur 8192'),
+  }).optional().describe('Archipel : petites îles et rochers semés en mer dans la zone, sans toucher la terre ni se chevaucher'),
   smooth: z.boolean().optional(),
   wobble: z.number().optional(),
   seed: z.number().optional(),
   layer,
 });
 
-register('land_style', 'Style de la terre et de la mer (seules les valeurs données changent).', {
+register('land_style', "Style de la terre et de la mer (seules les valeurs données changent). preset applique d'abord une ambiance de mer complète (couleur, opacité, halo, nuages), que les autres valeurs ajustent : parchment (pâle, défaut), navy (bleu marine saturé, halo turquoise, nuages éclairés : rendu lumineux et peint), lagoon (mers chaudes), northern (mer froide), night (nuit). Halo côtier doux : shallow (intensité) + shallowColor + shallowWidth ; volume de l'eau : seaClouds.", {
+  preset: z.enum(['parchment', 'navy', 'lagoon', 'northern', 'night']).optional(),
   seaColor: z.string().optional(),
   seaOpacity: z.number().optional(),
   coastColor: z.string().optional(),
@@ -273,20 +292,24 @@ register('land_style', 'Style de la terre et de la mer (seules les valeurs donn�
   waveCount: z.number().optional(),
   waveSpacing: z.number().optional(),
   innerShade: z.number().optional(),
-  shallow: z.number().optional(),
+  shallow: z.number().optional().describe('Halo clair le long des côtes, côté mer (0–1)'),
+  shallowColor: z.string().optional().describe('Couleur du halo côtier (#rrggbb ; turquoise #7fd6d2 pour un rendu lumineux)'),
+  shallowWidth: z.number().optional().describe('Largeur du halo en px (≈ 60 discret, 200–350 large et doux, sur 8192 px)'),
+  seaClouds: z.number().optional().describe('Nuages et reflets éclairés sur la mer, creux plus sombres (0–1 ; 0.4–0.6 conseillé sur mer sombre)'),
   grain: z.number().optional().describe("Grain fin sur la terre et la mer, casse l'effet lisse (0–1, défaut 0.5)"),
   grid: z.number().optional().describe('Quadrillage discret sur la mer (0–1, opacité ; 0 = aucun)'),
   rhumb: z.number().optional().describe('Lignes de navigation rayonnantes sur la mer, façon portulan (0–1 ; 0 = aucune)'),
   layer,
 });
 
-register('paint', "Peint une texture. Style parchemin (pâle) — terre : grass (prairie), woods (sous-bois), sand (sable), rock (roche), snow (neige), marsh (marais) ; mer : deep (eaux profondes), lagoon (lagon). Style peint (couleurs vives des tampons Anima) — terre : meadow (herbe vive), forestfloor (sous-bois vert), moss (lande moussue), autumn (herbes d'automne), dunes (sable doré), palesand (sable clair), redsand (sable rouge), arid (terre aride), snowvivid (neige éclatante), ash (roche volcanique), darkwood (sol de forêt sombre) ; mer : tropical (eaux turquoise), abyss (mer sombre). Style peint, teintes naturelles marbrées — terre : gravel (gravier), olivegrass (prairie olive), patchygrass (prairie pelée), lime (herbe tendre), steppe (steppe sombre), savanna (savane), humus (terre noire), dirt (terre battue), loam (terre sableuse), rubble (rocaille), khaki (sable kaki), clay (argile ocre), orangesand (sable orangé), slate (ardoise), lichen (lichen), blackrock (roche noire marbrée), jade (herbe de jade) ; mer : coldsea (mer froide), greysea (eaux grises), packice (banquise), glacier (glace bleue). Une texture recouvre les autres du même domaine. Par traits (strokes) ou en remplissant un polygone ; erase pour effacer.", {
+register('paint', "Peint une texture. Style parchemin (pâle) — terre : grass (prairie), woods (sous-bois), sand (sable), rock (roche), snow (neige), marsh (marais) ; mer : deep (eaux profondes), lagoon (lagon). Style peint (couleurs vives des tampons Anima) — terre : meadow (herbe vive), forestfloor (sous-bois vert), moss (lande moussue), autumn (herbes d'automne), dunes (sable doré), palesand (sable clair), redsand (sable rouge), arid (terre aride), snowvivid (neige éclatante), ash (roche volcanique), darkwood (sol de forêt sombre) ; mer : tropical (eaux turquoise), abyss (mer sombre). Style peint, teintes naturelles marbrées — terre : gravel (gravier), olivegrass (prairie olive), patchygrass (prairie pelée), lime (herbe tendre), steppe (steppe sombre), savanna (savane), humus (terre noire), dirt (terre battue), loam (terre sableuse), rubble (rocaille), khaki (sable kaki), clay (argile ocre), orangesand (sable orangé), slate (ardoise), lichen (lichen), blackrock (roche noire marbrée), jade (herbe de jade) ; mer : coldsea (mer froide), greysea (eaux grises), packice (banquise), glacier (glace bleue). Une texture recouvre les autres du même domaine. Par traits (strokes) ou en remplissant un polygone ; erase pour effacer. Le remplissage d'un polygone a un bord fondu et irrégulier (feather, défaut = 2 × radius) : la texture s'estompe vers le bord, ce qui donne des transitions naturelles entre régions. Pour une région, fais déborder un peu le polygone sur ses voisines ; pour couvrir jusqu'à la côte, fais-le dépasser dans la mer (la texture de terre s'arrête d'elle-même à la côte) ou mets feather 0. Transitions dessinées (lisière, piémont, rive de marais) : par-dessus, quelques strokes de la texture voisine avec strength 0.25–0.45, hardness 0 et un grand rayon, pour mêler les deux sans frontière nette.", {
   texture: z.enum(['grass', 'woods', 'sand', 'rock', 'snow', 'marsh', 'deep', 'lagoon',
     'meadow', 'forestfloor', 'moss', 'autumn', 'dunes', 'palesand', 'redsand', 'arid', 'snowvivid', 'ash', 'darkwood', 'tropical', 'abyss',
     'gravel', 'olivegrass', 'patchygrass', 'lime', 'steppe', 'savanna', 'humus', 'dirt', 'loam', 'rubble', 'khaki',
     'clay', 'orangesand', 'slate', 'lichen', 'blackrock', 'jade', 'coldsea', 'greysea', 'packice', 'glacier']),
   strokes: z.array(points).optional(),
   polygon: points.optional(),
+  feather: z.number().optional().describe('Remplissage de polygon : largeur du bord fondu en px (défaut = 2 × radius ; 0 = bord net)'),
   radius: z.number().optional().describe('Rayon du pinceau en px de carte (défaut 400 pour 8192)'),
   hardness: z.number().optional().describe('0 = bords très doux, 1 = nets (défaut 0.35)'),
   strength: z.number().optional().describe('Opacité de chaque touche (défaut 0.8)'),
@@ -320,11 +343,16 @@ register('place_stamps', "Pose des tampons à des positions précises (villes, t
   layer,
 });
 
-register('scatter_stamps', "Disperse des tampons de façon naturelle dans une zone : polygon (forêt), circle, ou line { points, width } (chaîne de montagnes). Tirés au hasard parmi assets, espacés d'au moins spacing, uniquement sur terrain (land par défaut).", {
+register('scatter_stamps', "Disperse des tampons de façon naturelle dans une zone : polygon (forêt), circle, ou line { points, width } (chaîne de montagnes). Tirés au hasard parmi assets, espacés d'au moins spacing, uniquement sur terrain (land par défaut). Les tampons sont empilés du haut vers le bas de la carte (les plus bas devant). Chaîne continue : line avec spacing petit (0.3–0.4 × size) pour que les montagnes se chevauchent, sizeJitter 0.35–0.5, plusieurs assets mêlés ; line s'effile aux deux bouts (taper, défaut true).", {
   assets: z.array(z.string()),
   polygon: points.optional(),
   circle: circle.optional(),
-  line: z.object({ points, width: z.number().optional() }).optional(),
+  line: z.object({
+    points,
+    width: z.number().optional(),
+    taper: z.boolean().optional().describe('Tampons plus petits aux deux bouts de la ligne (défaut true)'),
+    taperMin: z.number().optional().describe('Taille relative aux bouts, 0.1–1 (défaut 0.5)'),
+  }).optional(),
   count: z.number().optional().describe('Nombre voulu (défaut : remplir la zone)'),
   size: z.number().optional(),
   sizeJitter: z.number().optional().describe('Variation de taille 0–0.9 (défaut 0.25)'),
@@ -337,10 +365,10 @@ register('scatter_stamps', "Disperse des tampons de façon naturelle dans une zo
   layer,
 });
 
-register('add_paths', "Ajoute des tracés. preset : river (fleuve, s'élargit du premier au dernier point : de la source vers l'embouchure), road, trail, border, cliff (falaise : le tracé est le bord haut du plateau, bande de terre accolée vers le bas, flip pour l'autre côté, width = largeur), fissure (faille : gouffre sombre irrégulier, large au milieu, pointu aux bouts, ramifications si branches ≠ false), mist (brume : ligne ouverte = banc de brume le long du tracé, width = largeur du banc 150–400 ; closed: true = nappe qui remplit la zone, width = taille des volutes). Tracés lissés automatiquement. Les fleuves (river) creusent la terre : on voit la mer dessous, berges ombrées (carve: false pour un fleuve simplement peint).", {
+register('add_paths', "Ajoute des tracés. preset : river (fleuve, s'élargit du premier au dernier point : de la source vers l'embouchure), road, trail, border, cliff (falaise : le tracé est le bord haut du plateau, bande de terre accolée vers le bas, flip pour l'autre côté, width = largeur), fissure (faille : gouffre sombre irrégulier, large au milieu, pointu aux bouts, ramifications si branches ≠ false), mist (brume : ligne ouverte = banc de brume le long du tracé, width = largeur du banc 150–400 ; closed: true = nappe qui remplit la zone, width = taille des volutes), cloud (nuages : cumulus éclairés avec ventre ombré et ombre portée, qui chevauchent terre et mer ; ligne = traînée, closed = banc ; width = taille d'un amas 250–600 sur 8192 ; densité et taille varient d'eux-mêmes, à poser sur un calque au-dessus des tampons, en bordure de carte ou au-dessus des mers). Tracés lissés automatiquement. Les fleuves (river) creusent la terre : on voit la mer dessous, berges ombrées (carve: false pour un fleuve simplement peint).", {
   paths: z.array(z.object({
     points,
-    preset: z.enum(['river', 'road', 'trail', 'border', 'fissure', 'cliff', 'mist']).optional(),
+    preset: z.enum(['river', 'road', 'trail', 'border', 'fissure', 'cliff', 'mist', 'cloud']).optional(),
     closed: z.boolean().optional(),
     color: z.string().optional(),
     width: z.number().optional(),
@@ -351,6 +379,8 @@ register('add_paths', "Ajoute des tracés. preset : river (fleuve, s'élargit du
     branches: z.boolean().optional().describe('Faille : ramifications (défaut true)'),
     flip: z.boolean().optional().describe("Falaise : bande de l'autre côté du tracé"),
     carve: z.boolean().optional().describe('Fleuve : creuse la terre (défaut true pour river)'),
+    meander: z.number().optional().describe('Méandres 0–1 (river) : fait serpenter le fleuve entre tes points, bouts fixes. 0.5–0.8 = rivière de plaine sinueuse ; 0 = suit tes points'),
+    seed: z.number().optional(),
     layer,
   })),
   layer,
@@ -386,12 +416,12 @@ register('remove_items', 'Supprime des tampons, textes ou tracés par id (ids vi
   ids: z.array(z.string()),
 });
 
-register('move_items', "Déplace des tampons, textes ou tracés vers un autre calque, sans les modifier (forme, style et points intacts). Par ids, ou par filtre : from (calque d'origine), kind, pathType. Ex. toutes les brumes au-dessus des tampons : { to: 'Brume', pathType: 'mist' }. Types de tracé (visibles dans get_map) : mist (brume), cliff (falaise), fissure (faille), river (rivière, s'affine), dashed (route, sentier, frontière), line (trait continu).", {
+register('move_items', "Déplace des tampons, textes ou tracés vers un autre calque, sans les modifier (forme, style et points intacts). Par ids, ou par filtre : from (calque d'origine), kind, pathType. Ex. toutes les brumes au-dessus des tampons : { to: 'Brume', pathType: 'mist' }. Types de tracé (visibles dans get_map) : mist (brume), cloud (nuages), cliff (falaise), fissure (faille), river (rivière, s'affine), dashed (route, sentier, frontière), line (trait continu).", {
   to: z.string().describe('Calque de destination (nom ou id)'),
   ids: z.array(z.string()).optional(),
   from: z.string().optional().describe("Seulement depuis ce calque"),
   kind: z.enum(['stamps', 'labels', 'paths']).optional(),
-  pathType: z.union([z.enum(['mist', 'cliff', 'fissure', 'river', 'dashed', 'line']), z.array(z.enum(['mist', 'cliff', 'fissure', 'river', 'dashed', 'line']))]).optional(),
+  pathType: z.union([z.enum(['mist', 'cloud', 'cliff', 'fissure', 'river', 'dashed', 'line']), z.array(z.enum(['mist', 'cloud', 'cliff', 'fissure', 'river', 'dashed', 'line']))]).optional(),
 });
 
 await server.connect(new StdioServerTransport());

@@ -46,7 +46,7 @@ export class StampTool implements ToolHandler {
     this.updateGhost();
     const s = this.stroke;
     if (!s) return;
-    const spacing = this.ctx.editor.stamp.size * 0.6;
+    const spacing = this.ctx.editor.stamp.size * this.ctx.editor.stamp.spacing;
     if (Math.hypot(p.x - s.last.x, p.y - s.last.y) >= spacing) {
       s.last = p;
       this.place(p);
@@ -65,7 +65,7 @@ export class StampTool implements ToolHandler {
   private place(p: Point): void {
     const s = this.stroke!;
     const st = this.ctx.editor.stamp;
-    const jitter = st.randomize && s.placed.length > 0 ? st.size * 0.15 : 0;
+    const jitter = st.randomize && s.placed.length > 0 ? st.size * st.scatter : 0;
     const stamp: Stamp = {
       id: newId(),
       asset: st.asset!,
@@ -87,13 +87,25 @@ export class StampTool implements ToolHandler {
     if (!s || !s.placed.length) return;
     const ids = new Set(s.placed.map((x) => x.id));
     s.layer.stamps = s.layer.stamps.filter((x) => !ids.has(x.id));
+    const n = s.placed.length;
+    if (n >= 3 && this.ctx.editor.stamp.taper) {
+      // Chaîne qui s'effile : pleine taille au milieu du trait, environ moitié aux deux bouts.
+      s.placed.forEach((st, i) => {
+        st.size = Math.max(8, Math.round(st.size * (0.5 + 0.5 * Math.sin((Math.PI * i) / (n - 1)))));
+      });
+    }
+    // Du haut vers le bas de la carte : les éléments plus bas passent devant (relief lisible).
+    if (n > 1) s.placed.sort((a, b) => a.y - b.y);
     this.ctx.store.execute(addItemsCommand(s.layer.id, 'stamps', s.placed));
   }
 
   private reroll(): void {
     const st = this.ctx.editor.stamp;
     const r = st.randomize;
-    this.variation = { size: r ? 0.85 + Math.random() * 0.3 : 1, flip: r && canRandomFlip(st.asset) && Math.random() < 0.5 };
+    this.variation = {
+      size: r ? 1 + (Math.random() * 2 - 1) * st.sizeVariation : 1,
+      flip: r && canRandomFlip(st.asset) && Math.random() < 0.5,
+    };
     this.updateGhost();
   }
 

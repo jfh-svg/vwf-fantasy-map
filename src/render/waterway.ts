@@ -1,6 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import type { PathStyle } from '../doc/document';
 import { dashPolyline, polylineLength, type P } from '../geo/curve';
+import { ClipType, FillRule, PolyTree64, booleanOpWithPolyTree, type PolyPath64 } from 'clipper2-ts';
 import { mulberry32, normals, resample, seedOf } from './fissure';
 
 /* Rivières et routes « dessinées » : méandres, berges, halo, liserés. */
@@ -55,6 +56,32 @@ function band(pts: P[], half: (i: number, t: number) => number, shift = 0): numb
   return [...left, ...right];
 }
 
+
+/**
+ * Remplit une bande en la nettoyant d'abord : dans un virage serré, ses deux bords se croisent et le remplissage
+ * direct dessinerait des triangles parasites. Union (règle non nulle) en coordonnées × 8 pour garder le sous-pixel.
+ */
+const K = 8;
+function fillBand(g: Graphics, flat: number[], style: { color: number | string; alpha?: number }): void {
+  const path: { x: number; y: number }[] = [];
+  for (let i = 0; i < flat.length; i += 2) path.push({ x: Math.round(flat[i] * K), y: Math.round(flat[i + 1] * K) });
+  const tree = new PolyTree64();
+  booleanOpWithPolyTree(ClipType.Union, [path], null, tree, FillRule.NonZero);
+  const pts = (p: { x: number; y: number }[]) => p.flatMap((q) => [q.x / K, q.y / K]);
+  const draw = (node: PolyPath64) => {
+    for (let i = 0; i < node.count; i++) {
+      const outer = node.child(i);
+      if (!outer.poly) continue;
+      g.poly(pts(outer.poly)).fill(style);
+      for (let j = 0; j < outer.count; j++) {
+        const hole = outer.child(j);
+        if (hole.poly) g.poly(pts(hole.poly)).cut();
+      }
+      for (let j = 0; j < outer.count; j++) draw(outer.child(j));
+    }
+  };
+  draw(tree);
+}
 /** Tracé d'une rivière : méandres et demi-largeur en chaque point (même résultat à chaque appel). */
 function riverShape(pts: P[], st: PathStyle) {
   const W = st.width;
@@ -88,22 +115,22 @@ export function drawRiver(g: Graphics, pts: P[], st: PathStyle): void {
   const { W, line, half, end, endHalf } = riverShape(pts, st);
 
   // Halo des rives (terre humide, végétation).
-  g.poly(band(line, (i, t) => half(i, t) * 2.6 + W * 0.15)).fill({ color: shade(st.color, -0.35), alpha: 0.07 });
-  g.poly(band(line, (i, t) => half(i, t) * 1.75 + W * 0.08)).fill({ color: shade(st.color, -0.3), alpha: 0.1 });
+  fillBand(g, band(line, (i, t) => half(i, t) * 2.6 + W * 0.15), { color: shade(st.color, -0.35), alpha: 0.07 });
+  fillBand(g, band(line, (i, t) => half(i, t) * 1.75 + W * 0.08), { color: shade(st.color, -0.3), alpha: 0.1 });
 
   // Creusée : l'eau est la mer elle-même (rien à peindre par-dessus, sinon le reflet déborderait en mer).
   if (st.carve) return;
 
   // Berge sombre.
   const edge = Math.max(1.2, W * 0.1);
-  g.poly(band(line, (i, t) => half(i, t) + edge)).fill({ color: shade(st.color, -0.5), alpha: 0.9 });
+  fillBand(g, band(line, (i, t) => half(i, t) + edge), { color: shade(st.color, -0.5), alpha: 0.9 });
   g.circle(end.x, end.y, endHalf + edge).fill({ color: shade(st.color, -0.5), alpha: 0.9 });
   // Eau.
-  g.poly(band(line, half)).fill({ color: st.color });
+  fillBand(g, band(line, half), { color: st.color });
   g.circle(end.x, end.y, endHalf).fill({ color: st.color });
   // Eau plus claire au milieu, reflet décalé d'un côté.
-  g.poly(band(line, (i, t) => half(i, t) * 0.55)).fill({ color: shade(st.color, 0.12), alpha: 0.6 });
-  g.poly(band(line, (i, t) => half(i, t) * 0.16, 1.8)).fill({ color: shade(st.color, 0.55), alpha: 0.45 });
+  fillBand(g, band(line, (i, t) => half(i, t) * 0.55), { color: shade(st.color, 0.12), alpha: 0.6 });
+  fillBand(g, band(line, (i, t) => half(i, t) * 0.16, 1.8), { color: shade(st.color, 0.55), alpha: 0.45 });
 }
 
 /** Route, sentier, frontière : trace au sol, tirets bordés, liseré central. */

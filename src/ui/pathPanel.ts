@@ -90,7 +90,7 @@ export function setupPathPanel(store: Store, editor: EditorState): void {
 }
 
 /** Options facultatives d'un style : absentes = désactivées. */
-const FLAGS: Partial<PathStyle> = { fissure: false, branches: false, cliff: false, flip: false, mist: false, carve: false };
+const FLAGS: Partial<PathStyle> = { fissure: false, branches: false, cliff: false, flip: false, mist: false, cloud: false, carve: false };
 
 /** Style complet d'un préréglage : les options qu'il ne cite pas sont remises à zéro (sinon une route resterait « brume »). */
 function complete(style: PathStyle): PathStyle {

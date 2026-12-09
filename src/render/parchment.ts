@@ -102,3 +102,32 @@ export function createGrainCanvas(size = 512, seed = 4242): HTMLCanvasElement {
   ctx.putImageData(img, 0, 0);
   return canvas;
 }
+
+/**
+ * Nuages et reflets de la mer, raccordables : grandes masses claires et éclairées, creux plus sombres entre elles.
+ * Étirée sur une large zone, elle donne à l'eau du volume (au lieu d'un aplat ou d'un marbrage).
+ */
+export function createSeaCloudCanvas(size = 1024, seed = 9091): HTMLCanvasElement {
+  const rand = mulberry32(seed);
+  const octaves: [number, number][] = [[3, 0.42], [6, 0.26], [12, 0.16], [24, 0.1], [64, 0.06]];
+  const layers = octaves.map(([p]) => periodicNoise(size, p, rand));
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  for (let i = 0; i < size * size; i++) {
+    let n = 0;
+    for (let o = 0; o < octaves.length; o++) n += layers[o][i] * octaves[o][1];
+    const v = Math.max(-1, Math.min(1, (n - 0.5) * 3.2)); // contraste : masses franches
+    const light = v > 0;
+    // Clair : blanc légèrement bleuté, plus dense au cœur des masses ; sombre : bleu nuit, plus discret.
+    const a = light ? Math.pow(v, 1.4) * 0.75 : Math.pow(-v, 1.2) * 0.45;
+    const c = light ? [236, 246, 255] : [6, 22, 44];
+    img.data[i * 4] = c[0];
+    img.data[i * 4 + 1] = c[1];
+    img.data[i * 4 + 2] = c[2];
+    img.data[i * 4 + 3] = Math.round(a * 255);
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
