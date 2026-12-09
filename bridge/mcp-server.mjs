@@ -31,7 +31,9 @@ let nextId = 1;
 const pending = new Map();
 let editorWaiters = [];
 
-const localOrigin = (origin) => !origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || origin.startsWith('tauri://');
+// Navigateur en local, ou application de bureau (Tauri : http://tauri.localhost sous Windows, tauri://localhost ailleurs).
+const localOrigin = (origin) =>
+  !origin || /^https?:\/\/(localhost|127\.0\.0\.1|tauri\.localhost)(:\d+)?$/.test(origin) || origin.startsWith('tauri://');
 
 function onEditorConnection(ws) {
   // Une seule page pilotée à la fois : la première connectée garde la main (jamais de bascule silencieuse

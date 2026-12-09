@@ -1,0 +1,48 @@
+VWF Fantasy Map - pont IA (MCP)
+================================
+
+Ce dossier permet a Claude (Claude Desktop ou Claude Code) de piloter VWF Fantasy Map :
+il dessine la carte en direct a partir d'une histoire. Chaque action de l'IA s'annule avec Ctrl+Z.
+
+1. Installer Node.js (version 20 ou plus) : https://nodejs.org
+2. Dezipper ce dossier ou vous voulez, par exemple C:\Outils\VWF-Fantasy-Map-AI-bridge
+3. Declarer le serveur MCP :
+
+   Claude Desktop : Parametres > Developpeur > Modifier la config, puis dans claude_desktop_config.json :
+
+     {
+       "mcpServers": {
+         "vwf-fantasy-map": {
+           "command": "node",
+           "args": ["C:/Outils/VWF-Fantasy-Map-AI-bridge/mcp-server.mjs"]
+         }
+       }
+     }
+
+   Claude Code :
+     claude mcp add vwf-fantasy-map -- node "C:/Outils/VWF-Fantasy-Map-AI-bridge/mcp-server.mjs"
+
+4. Redemarrer Claude, ouvrir VWF Fantasy Map (exe) : "IA connectee" s'affiche en haut de l'editeur.
+
+Le pont n'ecoute que sur 127.0.0.1 (port 5174) et n'accepte que l'editeur local.
+Les calques verrouilles (cadenas) ne sont jamais modifies par l'IA.
+
+
+VWF Fantasy Map - AI bridge (MCP)
+=================================
+
+Lets Claude (Claude Desktop or Claude Code) drive VWF Fantasy Map and draw a map from a story, live.
+Every AI action can be undone with Ctrl+Z.
+
+1. Install Node.js 20 or later: https://nodejs.org
+2. Unzip this folder anywhere, e.g. C:\Tools\VWF-Fantasy-Map-AI-bridge
+3. Register the MCP server:
+   Claude Desktop: Settings > Developer > Edit config, add to claude_desktop_config.json:
+     { "mcpServers": { "vwf-fantasy-map": { "command": "node",
+       "args": ["C:/Tools/VWF-Fantasy-Map-AI-bridge/mcp-server.mjs"] } } }
+   Claude Code:
+     claude mcp add vwf-fantasy-map -- node "C:/Tools/VWF-Fantasy-Map-AI-bridge/mcp-server.mjs"
+4. Restart Claude and open VWF Fantasy Map: "AI connected" appears at the top of the editor.
+
+The bridge only listens on 127.0.0.1 (port 5174) and only accepts the local editor.
+Locked layers are never modified by the AI.

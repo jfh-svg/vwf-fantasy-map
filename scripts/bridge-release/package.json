@@ -1,0 +1,10 @@
+{
+  "name": "vwf-fantasy-map-ai-bridge",
+  "private": true,
+  "description": "MCP bridge letting Claude drive VWF Fantasy Map",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  }
+}

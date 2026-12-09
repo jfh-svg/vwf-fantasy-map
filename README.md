@@ -61,27 +61,27 @@ Les bulles d'aide de chaque bouton et le texte sous chaque outil détaillent les
 
 ## Pilotage par une IA (facultatif, pour utilisateurs avancés)
 
-L'éditeur peut être piloté par Claude via MCP, pour construire une carte à partir d'une histoire. Cela demande
-[Node.js](https://nodejs.org) et une copie de ce dépôt :
+L'éditeur (l'exe portable ou la version navigateur) peut être piloté par Claude via MCP, pour construire une carte
+à partir d'une histoire. Il faut [Node.js](https://nodejs.org) (20 ou plus) et le pont MCP :
 
-```
-npm install
-```
-
-puis, dans la configuration MCP de Claude (Claude Desktop ou Claude Code) :
+1. Dans les **Releases**, télécharger `VWF-Fantasy-Map-AI-bridge.zip` et le dézipper où tu veux
+   (prêt à l'emploi, pas de `npm install`).
+2. Déclarer le serveur dans la configuration MCP de Claude (Claude Desktop ou Claude Code) :
 
 ```json
 {
   "mcpServers": {
-    "designer-de-map": {
+    "vwf-fantasy-map": {
       "command": "node",
-      "args": ["C:/chemin/vers/vwf-fantasy-map/bridge/mcp-server.mjs"]
+      "args": ["C:/chemin/vers/VWF-Fantasy-Map-AI-bridge/mcp-server.mjs"]
     }
   }
 }
 ```
 
-Avec l'éditeur ouvert, « ● IA connectée » s'affiche en haut ; Ctrl+Z annule chaque action de l'IA.
+Le fichier `LISEZMOI.txt` du zip détaille ces étapes. Depuis une copie du dépôt, `npm install` puis
+`bridge/mcp-server.mjs` fonctionne aussi. Avec l'éditeur ouvert, « ● IA connectée » s'affiche en haut ;
+Ctrl+Z annule chaque action de l'IA.
 
 ## Développement
 
@@ -124,3 +124,6 @@ Switch the interface language with the flags at the top right. Maps are saved as
 exported as PNG/JPEG (Ctrl+E); work in progress is autosaved.
 
 License: code under MIT (see LICENSE); fonts under the SIL Open Font License.
+
+**AI driving (optional)**: Claude can draw a map from a story through MCP. Install [Node.js](https://nodejs.org) 20+,
+download `VWF-Fantasy-Map-AI-bridge.zip` from **Releases**, unzip it and follow its `LISEZMOI.txt` (French and English).
