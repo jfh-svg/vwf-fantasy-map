@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "VWF Fantasy Map",
   "mainBinaryName": "VWF-Fantasy-Map",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "app.vwf-fantasy-map",
   "build": {
     "frontendDist": "../dist",
