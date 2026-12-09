@@ -10,8 +10,9 @@ rivières et routes, textes, lumière et ombre. Interface en français et en ang
 Aucune installation : c'est une application portable pour Windows 10 et 11.
 
 1. Dans **Releases** (à droite sur la page GitHub), télécharge :
-   - `VWF-Fantasy-Map.exe` : l'application ;
-   - `VWF-Fantasy-Map-assets.zip` : le pack de tampons (facultatif, mais conseillé).
+   - `VWF-Fantasy-Map.exe` : l'application, avec 54 tampons génériques intégrés (montagnes, collines, forêts,
+     villages, cités et châteaux, remparts) ;
+   - `VWF-Fantasy-Map-assets.zip` : le pack de tampons supplémentaires (facultatif).
 2. Range l'exe dans un dossier de ton choix, par exemple `Documents\VWF Fantasy Map\`.
 3. Dézippe le pack de tampons **dans ce même dossier** : un dossier `assets` apparaît à côté de l'exe.
 4. Double-clique sur `VWF-Fantasy-Map.exe`.
@@ -96,8 +97,8 @@ Prérequis : Node.js 24, et pour l'application de bureau Rust (`rustup`) avec le
 En poussant une étiquette de version (`git tag v0.2.0 && git push --tags`), GitHub Actions fabrique l'exe et le
 publie dans les Releases (`.github/workflows/release.yml`). Le zip des tampons s'ajoute à la main à la version.
 
-Les tampons ne sont pas dans le dépôt (seul `assets/tampons/Habillage` y est) : pour développer avec, dézippe le
-pack de tampons d'une Release dans `assets/` (on obtient `assets/tampons/...`).
+Le dépôt ne contient que les tampons intégrés à l'exe (Habillage et les 6 catégories génériques) : pour les autres,
+dézippe le pack de tampons d'une Release dans `assets/` (on obtient `assets/tampons/...`).
 
 Stack : Vite, TypeScript, PixiJS 8, clipper2-ts, Tauri 2.
 
@@ -111,7 +112,8 @@ Code sous licence [MIT](LICENSE). Polices sous licence SIL Open Font License (fi
 
 Portable fantasy map editor for Windows 10/11 — no installation.
 
-1. From **Releases**, download `VWF-Fantasy-Map.exe` and, optionally, `VWF-Fantasy-Map-assets.zip` (stamp pack).
+1. From **Releases**, download `VWF-Fantasy-Map.exe` (54 generic stamps built in: mountains, hills, forests, villages,
+   cities and castles, walls) and, optionally, `VWF-Fantasy-Map-assets.zip` (extra stamp pack).
 2. Put the exe in a folder and unzip the stamp pack **into the same folder**: an `assets` folder appears next to the exe.
 3. Double-click `VWF-Fantasy-Map.exe`. If Windows SmartScreen warns you (unsigned exe): **More info › Run anyway**.
 

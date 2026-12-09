@@ -4,9 +4,15 @@ release
 src-tauri/target
 src-tauri/gen
 
-# Tampons : distribués à part (zip), sauf l'habillage intégré à l'exe
+# Tampons : distribués à part (zip), sauf l'habillage et les tampons génériques intégrés à l'exe
 assets/tampons/*
 !assets/tampons/Habillage/
+!assets/tampons/Montagnes/
+!assets/tampons/Collines/
+!assets/tampons/Forêts/
+!assets/tampons/Villages/
+!assets/tampons/Cités et châteaux/
+!assets/tampons/Remparts/
 *.carte
 *.log
 .claude/
