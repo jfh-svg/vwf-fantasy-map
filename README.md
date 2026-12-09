@@ -1,0 +1,126 @@
+# VWF Fantasy Map
+
+Éditeur de cartes de fantasy : terre et mer, textures peintes, tampons (montagnes, forêts, villes…),
+rivières et routes, textes, lumière et ombre. Interface en français et en anglais.
+
+*Fantasy map editor — English below.*
+
+## Installation
+
+Aucune installation : c'est une application portable pour Windows 10 et 11.
+
+1. Dans **Releases** (à droite sur la page GitHub), télécharge :
+   - `VWF-Fantasy-Map.exe` : l'application ;
+   - `VWF-Fantasy-Map-assets.zip` : le pack de tampons (facultatif, mais conseillé).
+2. Range l'exe dans un dossier de ton choix, par exemple `Documents\VWF Fantasy Map\`.
+3. Dézippe le pack de tampons **dans ce même dossier** : un dossier `assets` apparaît à côté de l'exe.
+4. Double-clique sur `VWF-Fantasy-Map.exe`.
+
+```
+VWF Fantasy Map\
+├─ VWF-Fantasy-Map.exe
+└─ assets\
+   ├─ Montagnes Anima\     montagnes-enneigees.png, …
+   ├─ Forêts Anima\        …
+   └─ Villes humaines\     …
+```
+
+Windows peut afficher « Windows a protégé votre ordinateur » au premier lancement, car l'exe n'est pas signé :
+clique sur **Informations complémentaires**, puis **Exécuter quand même**.
+
+L'application utilise WebView2, déjà présent sur Windows 10 et 11 à jour.
+
+## Le dossier `assets` (tes tampons)
+
+Au lancement, l'application lit le dossier `assets` placé à côté de l'exe. Les catégories peuvent être
+directement dedans (`assets\Monstres\…`) ou dans un sous-dossier `tampons` (`assets\tampons\Monstres\…`,
+l'organisation du dépôt) : les deux reviennent au même.
+
+- **Chaque sous-dossier devient une catégorie** dans la liste des éléments (`assets\Monstres\` → catégorie « Monstres »).
+- **Formats** : PNG ou WebP **à fond transparent** (recommandé), SVG, JPEG (sans transparence).
+- **Taille conseillée** : 512 à 1024 px de côté. Le tampon est redimensionné sur la carte ; une image plus grande
+  ne rend pas mieux mais alourdit la mémoire.
+- **Nom du fichier** = nom du tampon (`tour-de-garde.png` → « tour-de-garde »).
+- Tu peux ajouter, retirer ou renommer des dossiers et des images : relance l'application pour les voir.
+
+Les cartes retiennent l'emplacement de chaque tampon (`catégorie/fichier`). Si tu renommes ou déplaces une image,
+les cartes qui l'utilisaient ne la trouvent plus : garde les noms des tampons déjà utilisés.
+
+Tu peux aussi brancher un autre dossier d'images, n'importe où sur ton disque, avec
+**Éléments › Mon dossier d'assets › Ajouter mon dossier…**. Il est mémorisé d'une session à l'autre.
+
+## Utilisation
+
+- **Fichiers** : les cartes s'enregistrent en `.carte` (Ctrl+S) et s'exportent en PNG ou JPEG (Ctrl+E).
+  Le travail en cours est aussi sauvegardé automatiquement et repris au lancement suivant.
+- **Outils** : Sélection (V), Tampon (B), Gomme (E), Terre (T), Tracé (P), Texte (A), Textures (X), Lumière (L).
+- **Navigation** : molette pour zoomer, clic molette ou Espace + glisser pour se déplacer, 0 pour tout voir.
+- **Langue** : drapeaux en haut à droite.
+
+Les bulles d'aide de chaque bouton et le texte sous chaque outil détaillent les raccourcis.
+
+## Pilotage par une IA (facultatif, pour utilisateurs avancés)
+
+L'éditeur peut être piloté par Claude via MCP, pour construire une carte à partir d'une histoire. Cela demande
+[Node.js](https://nodejs.org) et une copie de ce dépôt :
+
+```
+npm install
+```
+
+puis, dans la configuration MCP de Claude (Claude Desktop ou Claude Code) :
+
+```json
+{
+  "mcpServers": {
+    "designer-de-map": {
+      "command": "node",
+      "args": ["C:/chemin/vers/vwf-fantasy-map/bridge/mcp-server.mjs"]
+    }
+  }
+}
+```
+
+Avec l'éditeur ouvert, « ● IA connectée » s'affiche en haut ; Ctrl+Z annule chaque action de l'IA.
+
+## Développement
+
+Prérequis : Node.js 24, et pour l'application de bureau Rust (`rustup`) avec les outils de compilation C++ de Microsoft.
+
+| Commande | Effet |
+| --- | --- |
+| `npm run dev` | éditeur dans le navigateur, http://localhost:5173 (tampons du dossier `assets/tampons` du projet) |
+| `npm run app:build` | fabrique `src-tauri/target/release/VWF-Fantasy-Map.exe` |
+| `npm run pack:stamps` | fabrique `release/VWF-Fantasy-Map-assets.zip` à partir de `assets/tampons` |
+
+En poussant une étiquette de version (`git tag v0.2.0 && git push --tags`), GitHub Actions fabrique l'exe et le
+publie dans les Releases (`.github/workflows/release.yml`). Le zip des tampons s'ajoute à la main à la version.
+
+Les tampons ne sont pas dans le dépôt (seul `assets/tampons/Habillage` y est) : pour développer avec, dézippe le
+pack de tampons d'une Release dans `assets/` (on obtient `assets/tampons/...`).
+
+Stack : Vite, TypeScript, PixiJS 8, clipper2-ts, Tauri 2.
+
+## Licence
+
+Code sous licence [MIT](LICENSE). Polices sous licence SIL Open Font License (fichiers `OFL-*.txt` dans `assets/fonts`).
+
+---
+
+## English
+
+Portable fantasy map editor for Windows 10/11 — no installation.
+
+1. From **Releases**, download `VWF-Fantasy-Map.exe` and, optionally, `VWF-Fantasy-Map-assets.zip` (stamp pack).
+2. Put the exe in a folder and unzip the stamp pack **into the same folder**: an `assets` folder appears next to the exe.
+3. Double-click `VWF-Fantasy-Map.exe`. If Windows SmartScreen warns you (unsigned exe): **More info › Run anyway**.
+
+**The `assets` folder**: every subfolder becomes a stamp category. Use transparent PNG or WebP (512–1024 px),
+SVG or JPEG; the file name is the stamp name. Restart the app after adding images. Maps store each stamp as
+`category/file`, so keep the names of stamps already used in your maps. You can also link any other image folder
+with **Elements › My asset folder › Add my folder…**.
+
+Switch the interface language with the flags at the top right. Maps are saved as `.carte` files (Ctrl+S) and
+exported as PNG/JPEG (Ctrl+E); work in progress is autosaved.
+
+License: code under MIT (see LICENSE); fonts under the SIL Open Font License.

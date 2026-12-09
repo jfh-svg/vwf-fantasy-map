@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Icône de VWF Fantasy Map : rose des vents dorée sur fond sombre (couleurs de l'interface). -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+      <stop offset="0" stop-color="#2f3542"/>
+      <stop offset="1" stop-color="#171a21"/>
+    </radialGradient>
+    <radialGradient id="disc" cx="50%" cy="45%" r="60%">
+      <stop offset="0" stop-color="#f6ecd0"/>
+      <stop offset="1" stop-color="#d9c493"/>
+    </radialGradient>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="200" fill="url(#bg)"/>
+  <rect x="32" y="32" width="960" height="960" rx="200" fill="none" stroke="#e0b25a" stroke-opacity="0.55" stroke-width="12"/>
+
+  <!-- Disque de parchemin et anneau -->
+  <circle cx="512" cy="512" r="372" fill="url(#disc)"/>
+  <circle cx="512" cy="512" r="372" fill="none" stroke="#3b2a18" stroke-width="18"/>
+  <circle cx="512" cy="512" r="326" fill="none" stroke="#3b2a18" stroke-width="6" stroke-opacity="0.6"/>
+
+  <g stroke="#3b2a18" stroke-width="8" stroke-linejoin="round">
+    <!-- Pointes diagonales -->
+    <g transform="rotate(45 512 512)">
+      <polygon points="512,512 512,250 476,512" fill="#efe2bf"/><polygon points="512,512 512,250 548,512" fill="#8c6a3e"/>
+      <polygon points="512,512 774,512 512,476" fill="#efe2bf"/><polygon points="512,512 774,512 512,548" fill="#8c6a3e"/>
+      <polygon points="512,512 512,774 548,512" fill="#efe2bf"/><polygon points="512,512 512,774 476,512" fill="#8c6a3e"/>
+      <polygon points="512,512 250,512 512,548" fill="#efe2bf"/><polygon points="512,512 250,512 512,476" fill="#8c6a3e"/>
+    </g>
+    <!-- Pointes cardinales (nord en rouge) -->
+    <polygon points="512,512 512,118 456,512" fill="#f6ecd0"/><polygon points="512,512 512,118 568,512" fill="#a3322f"/>
+    <polygon points="512,512 906,512 512,456" fill="#f6ecd0"/><polygon points="512,512 906,512 512,568" fill="#e0b25a"/>
+    <polygon points="512,512 512,906 568,512" fill="#f6ecd0"/><polygon points="512,512 512,906 456,512" fill="#e0b25a"/>
+    <polygon points="512,512 118,512 512,568" fill="#f6ecd0"/><polygon points="512,512 118,512 512,456" fill="#e0b25a"/>
+  </g>
+  <circle cx="512" cy="512" r="46" fill="#f3e8c8" stroke="#3b2a18" stroke-width="10"/>
+  <circle cx="512" cy="512" r="18" fill="#a3322f"/>
+</svg>

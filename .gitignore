@@ -1,0 +1,12 @@
+node_modules
+dist
+release
+src-tauri/target
+src-tauri/gen
+
+# Tampons : distribués à part (zip), sauf l'habillage intégré à l'exe
+assets/tampons/*
+!assets/tampons/Habillage/
+*.carte
+*.log
+.claude/

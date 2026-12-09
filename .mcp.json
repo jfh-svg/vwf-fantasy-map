@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "designer-de-map": {
+      "command": "node",
+      "args": ["bridge/mcp-server.mjs"]
+    }
+  }
+}
