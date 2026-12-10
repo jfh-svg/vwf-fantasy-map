@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "app:build": "tauri build --no-bundle",
     "app:dev": "tauri dev",
-    "pack:stamps": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack-stamps.ps1"
+    "pack:stamps": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack-stamps.ps1",
+    "pack:app": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack-app.ps1"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

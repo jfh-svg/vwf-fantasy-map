@@ -33,38 +33,19 @@ jobs:
       - name: Fabriquer l'exe
         run: npx tauri build --no-bundle
 
-      - name: Rassembler les fichiers
+      # Un seul zip : dossier « VWF Fantasy Map » avec l'exe, assets\ (vide) et pont-IA\ (pont MCP prêt).
+      - name: Fabriquer le zip de l'application
         shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force release | Out-Null
-          Copy-Item src-tauri/target/release/VWF-Fantasy-Map.exe release/
-          Copy-Item README.md release/
-
-      # Pont IA (MCP) autonome : mcp-server.mjs + ses dépendances, il suffit de Node.js.
-      - name: Préparer le pont IA
-        shell: pwsh
-        run: |
-          $b = 'release/VWF-Fantasy-Map-AI-bridge'
-          New-Item -ItemType Directory -Force $b | Out-Null
-          Copy-Item bridge/mcp-server.mjs, scripts/bridge-release/package.json, scripts/bridge-release/LISEZMOI.txt $b
-          Push-Location $b
-          npm install --omit=dev --no-audit --no-fund
-          Pop-Location
-          Compress-Archive -Path $b -DestinationPath release/VWF-Fantasy-Map-AI-bridge.zip
+        run: ./scripts/pack-app.ps1 -Version ${{ github.ref_name }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: VWF-Fantasy-Map
-          path: |
-            release/VWF-Fantasy-Map.exe
-            release/VWF-Fantasy-Map-AI-bridge.zip
-            release/README.md
+          path: release/VWF-Fantasy-Map-*-Windows.zip
 
       - name: Publier la version
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            release/VWF-Fantasy-Map.exe
-            release/VWF-Fantasy-Map-AI-bridge.zip
+          files: release/VWF-Fantasy-Map-*-Windows.zip
           generate_release_notes: true

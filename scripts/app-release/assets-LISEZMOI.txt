@@ -1,0 +1,8 @@
+Tes tampons / Your stamps
+=========================
+
+Chaque sous-dossier devient une categorie dans l'application, ex. : assets\Monstres\dragon.png
+Formats : PNG (avec transparence), WebP, JPG, SVG. Relance l'application apres un ajout.
+
+Each subfolder becomes a category in the application, e.g. assets\Monsters\dragon.png
+Formats: PNG (with transparency), WebP, JPG, SVG. Restart the application after adding stamps.

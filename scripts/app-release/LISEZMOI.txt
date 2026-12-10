@@ -1,0 +1,33 @@
+VWF Fantasy Map
+===============
+
+Editeur de cartes de fantasy, portable : rien a installer.
+
+  VWF-Fantasy-Map.exe   l'application (63 tampons generiques integres)
+  assets\               tes tampons : un sous-dossier = une categorie
+  pont-IA\              facultatif : pour que Claude dessine la carte (voir pont-IA\LISEZMOI.txt)
+
+1. Double-clique sur VWF-Fantasy-Map.exe.
+   Si Windows affiche "Windows a protege votre ordinateur" (l'exe n'est pas signe) :
+   Informations complementaires > Executer quand meme.
+2. Facultatif : le pack de tampons supplementaires (VWF-Fantasy-Map-assets.zip, dans les Releases)
+   se dezippe DANS CE DOSSIER ; ses tampons rejoignent le dossier assets.
+
+Mise a jour : remplace seulement VWF-Fantasy-Map.exe (et pont-IA) ; garde ton dossier assets et tes cartes.
+
+
+VWF Fantasy Map
+===============
+
+Portable fantasy map editor: nothing to install.
+
+  VWF-Fantasy-Map.exe   the application (63 generic stamps built in)
+  assets\               your stamps: one subfolder = one category
+  pont-IA\              optional: lets Claude draw the map (see pont-IA\LISEZMOI.txt)
+
+1. Double-click VWF-Fantasy-Map.exe.
+   If Windows shows "Windows protected your PC" (the exe is not signed): More info > Run anyway.
+2. Optional: unzip the extra stamp pack (VWF-Fantasy-Map-assets.zip, in Releases) INTO THIS FOLDER;
+   its stamps go into the assets folder.
+
+Updating: replace only VWF-Fantasy-Map.exe (and pont-IA); keep your assets folder and your maps.

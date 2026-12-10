@@ -9,22 +9,23 @@ rivières et routes, textes, lumière et ombre. Interface en français et en ang
 
 Aucune installation : c'est une application portable pour Windows 10 et 11.
 
-1. Dans **Releases** (à droite sur la page GitHub), télécharge :
-   - `VWF-Fantasy-Map.exe` : l'application, avec 63 tampons génériques intégrés (montagnes, collines, forêts,
-     villages, cités et châteaux, remparts, ponts) ;
-   - `VWF-Fantasy-Map-assets.zip` : le pack de tampons supplémentaires (facultatif).
-2. Range l'exe dans un dossier de ton choix, par exemple `Documents\VWF Fantasy Map\`.
-3. Dézippe le pack de tampons **dans ce même dossier** : un dossier `assets` apparaît à côté de l'exe.
-4. Double-clique sur `VWF-Fantasy-Map.exe`.
+1. Dans **Releases** (à droite sur la page GitHub), télécharge `VWF-Fantasy-Map-vX.Y.Z-Windows.zip`
+   et dézippe-le où tu veux, par exemple dans `Documents\`. Il contient un dossier prêt à l'emploi :
 
 ```
 VWF Fantasy Map\
-├─ VWF-Fantasy-Map.exe
-└─ assets\
-   ├─ Montagnes Anima\     montagnes-enneigees.png, …
-   ├─ Forêts Anima\        …
-   └─ Villes humaines\     …
+├─ VWF-Fantasy-Map.exe   l'application, avec 63 tampons génériques intégrés (montagnes, collines,
+│                        forêts, villages, cités et châteaux, remparts, ponts)
+├─ LISEZMOI.txt
+├─ assets\              tes tampons : un sous-dossier = une catégorie
+└─ pont-IA\             facultatif : pour que Claude dessine la carte (voir plus bas)
 ```
+
+2. Double-clique sur `VWF-Fantasy-Map.exe`.
+3. Facultatif : `VWF-Fantasy-Map-assets.zip` (aussi dans les Releases) est un pack de tampons supplémentaires.
+   Dézippe-le **dans le dossier `VWF Fantasy Map`** : ses catégories rejoignent le dossier `assets`.
+
+Pour mettre à jour, remplace seulement `VWF-Fantasy-Map.exe` (et `pont-IA`) : ton dossier `assets` et tes cartes restent.
 
 Windows peut afficher « Windows a protégé votre ordinateur » au premier lancement, car l'exe n'est pas signé :
 clique sur **Informations complémentaires**, puis **Exécuter quand même**.
@@ -63,10 +64,10 @@ Les bulles d'aide de chaque bouton et le texte sous chaque outil détaillent les
 ## Pilotage par une IA (facultatif, pour utilisateurs avancés)
 
 L'éditeur (l'exe portable ou la version navigateur) peut être piloté par Claude via MCP, pour construire une carte
-à partir d'une histoire. Il faut [Node.js](https://nodejs.org) (20 ou plus) et le pont MCP :
+à partir d'une histoire. Il faut [Node.js](https://nodejs.org) (20 ou plus) et le pont MCP, le dossier
+`pont-IA` livré à côté de l'exe (prêt à l'emploi, pas de `npm install`) :
 
-1. Dans les **Releases**, télécharger `VWF-Fantasy-Map-AI-bridge.zip` et le dézipper où tu veux
-   (prêt à l'emploi, pas de `npm install`).
+1. Installer Node.js.
 2. Déclarer le serveur dans la configuration MCP de Claude (Claude Desktop ou Claude Code) :
 
 ```json
@@ -74,13 +75,13 @@ L'éditeur (l'exe portable ou la version navigateur) peut être piloté par Clau
   "mcpServers": {
     "vwf-fantasy-map": {
       "command": "node",
-      "args": ["C:/chemin/vers/VWF-Fantasy-Map-AI-bridge/mcp-server.mjs"]
+      "args": ["C:/chemin/vers/VWF Fantasy Map/pont-IA/mcp-server.mjs"]
     }
   }
 }
 ```
 
-Le fichier `LISEZMOI.txt` du zip détaille ces étapes. Depuis une copie du dépôt, `npm install` puis
+Le fichier `pont-IA\LISEZMOI.txt` détaille ces étapes. Depuis une copie du dépôt, `npm install` puis
 `bridge/mcp-server.mjs` fonctionne aussi. Avec l'éditeur ouvert, « ● IA connectée » s'affiche en haut ;
 Ctrl+Z annule chaque action de l'IA.
 
@@ -92,10 +93,11 @@ Prérequis : Node.js 24, et pour l'application de bureau Rust (`rustup`) avec le
 | --- | --- |
 | `npm run dev` | éditeur dans le navigateur, http://localhost:5173 (tampons du dossier `assets/tampons` du projet) |
 | `npm run app:build` | fabrique `src-tauri/target/release/VWF-Fantasy-Map.exe` |
+| `npm run pack:app` | fabrique `release/VWF-Fantasy-Map-dev-Windows.zip` (dossier de l'application, après `app:build`) |
 | `npm run pack:stamps` | fabrique `release/VWF-Fantasy-Map-assets.zip` à partir de `assets/tampons` |
 
-En poussant une étiquette de version (`git tag v0.2.0 && git push --tags`), GitHub Actions fabrique l'exe et le
-publie dans les Releases (`.github/workflows/release.yml`). Le zip des tampons s'ajoute à la main à la version.
+En poussant une étiquette de version (`git tag v0.2.0 && git push --tags`), GitHub Actions fabrique l'exe, le
+range avec `pont-IA` dans le zip de l'application et le publie dans les Releases (`.github/workflows/release.yml`). Le zip des tampons s'ajoute à la main à la version.
 
 Le dépôt ne contient que les tampons intégrés à l'exe (Habillage et les 7 catégories génériques) : pour les autres,
 dézippe le pack de tampons d'une Release dans `assets/` (on obtient `assets/tampons/...`).
@@ -112,9 +114,10 @@ Code sous licence [MIT](LICENSE). Polices sous licence SIL Open Font License (fi
 
 Portable fantasy map editor for Windows 10/11 — no installation.
 
-1. From **Releases**, download `VWF-Fantasy-Map.exe` (63 generic stamps built in: mountains, hills, forests, villages,
-   cities and castles, walls, bridges) and, optionally, `VWF-Fantasy-Map-assets.zip` (extra stamp pack).
-2. Put the exe in a folder and unzip the stamp pack **into the same folder**: an `assets` folder appears next to the exe.
+1. From **Releases**, download `VWF-Fantasy-Map-vX.Y.Z-Windows.zip` and unzip it anywhere. You get a ready-to-use
+   `VWF Fantasy Map` folder: the exe (63 generic stamps built in: mountains, hills, forests, villages, cities and
+   castles, walls, bridges), an `assets` folder for your stamps and `pont-IA` (optional AI bridge).
+2. Optionally, unzip the extra stamp pack `VWF-Fantasy-Map-assets.zip` **into the `VWF Fantasy Map` folder**.
 3. Double-click `VWF-Fantasy-Map.exe`. If Windows SmartScreen warns you (unsigned exe): **More info › Run anyway**.
 
 **The `assets` folder**: every subfolder becomes a stamp category. Use transparent PNG or WebP (512–1024 px),
@@ -128,4 +131,4 @@ exported as PNG/JPEG (Ctrl+E); work in progress is autosaved.
 License: code under MIT (see LICENSE); fonts under the SIL Open Font License.
 
 **AI driving (optional)**: Claude can draw a map from a story through MCP. Install [Node.js](https://nodejs.org) 20+,
-download `VWF-Fantasy-Map-AI-bridge.zip` from **Releases**, unzip it and follow its `LISEZMOI.txt` (French and English).
+then follow `pont-IA\LISEZMOI.txt` (French and English): the bridge ships ready to use next to the exe.
